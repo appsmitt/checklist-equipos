@@ -197,9 +197,11 @@ textarea{resize:vertical}
   <div style="height:12px"></div>
   <label class="f">PIN<input id="codIn" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder="••••"></label>
   <div style="height:12px"></div>
-  <button class="btn wide" id="codBtn">Ingresar</button>
+  <button class="btn wide" id="codBtn">INGRESAR</button>
   <div id="codErr"></div>
-  <div style="text-align:center;margin-top:14px"><button class="link" id="btnReg">¿Primera vez? Regístrate</button></div>
+  <div style="height:10px"></div>
+  <button class="btn ghost wide" id="btnReg">REGISTRARSE</button>
+  <p class="hint" style="text-align:center;margin-top:6px">¿Primera vez en la app? Toca Registrarse.</p>
 </div>
 
 <!-- ===== App ===== -->
@@ -525,7 +527,7 @@ async function doLogin(){
   }catch(e){
     S.user=null;save();
     errBox("codErr",/bloqueado/.test(e.message)?e.message:"RUT o PIN incorrecto, o usuario inactivo. Revísalo con tu supervisor.");
-  }finally{b.disabled=false;b.textContent="Ingresar";}
+  }finally{b.disabled=false;b.textContent="INGRESAR";}
 }
 /* Registro de usuario nuevo */
 $("btnReg").addEventListener("click",()=>{["regNom","regP1","regP2"].forEach(id=>$(id).value="");$("regRut").value=$("rutIn").value;errBox("regErr","");
@@ -982,7 +984,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-11d";
+const APP_VER="2026-12-11e";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
