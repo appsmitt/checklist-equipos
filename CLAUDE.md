@@ -1,0 +1,53 @@
+# Check list de equipos MITT — contexto del proyecto
+
+Responder siempre en español, directo y breve. Usuario: Diego Galleguillos (supervisor MITT, faena DMH).
+
+## Qué es
+App web para el check list diario de equipos con el cuestionario de Fatiga y Somnolencia.
+- Página: **https://apps.mitt.cl/checklist/** (carpeta `app/` de este repo).
+- API: Google Apps Script vinculado al Sheet "Registro check list camionetas", cuenta **apps@mitt.cl**.
+  Copia del código en `apps-script/Codigo.gs` (se pega a mano en el editor; no se publica solo).
+- Implementación web: Ejecutar como apps@ · Acceso: Cualquier usuario.
+  URL /exec (no cambiar; actualizar siempre con *Gestionar implementaciones → ✏️ → Nueva versión*):
+  `https://script.google.com/macros/s/AKfycbx9kzYX2-oZAm2eOZ9CE0gjC-kL3wSdW_nbPmqohCmPcGbfKpsefNeB-9O3TFuvduKV/exec`
+
+## Publicación
+- Cada push a `main` que toque `app/**` se sube por FTP (GitHub Actions, `.github/workflows/publicar.yml`).
+- Cuenta FTP `checklist@apps.mitt.cl`, limitada a `/home/mitt/apps.mitt.cl/checklist`, servidor `ftp.mitt.cl` (FTPS, puerto 21).
+  Secrets del repo: `FTP_SERVIDOR`, `FTP_USUARIO`, `FTP_CLAVE`.
+- Es el sitio de la empresa: no tocar nada fuera de `apps.mitt.cl/checklist`.
+
+## Sheet (pestañas)
+- `Usuarios`: Nombre | RUT | PIN | Activo. Usuario nuevo = PIN `1234`; al entrar crea uno propio (se guarda cifrado `h:…`).
+  PIN olvidado: escribir `1234` en su celda. Baja: Activo = NO. Bloqueo 15 min tras 5 intentos.
+- `Equipos`: ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor (km/horas) | Venc. revisión técnica |
+  Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo.
+- Registros: `Camioneta`, `Grúa horquilla`, `Retroexcavadora`, `Camión pluma` (una fila por check list).
+- `Historial equipos`: cambios de fechas y altas de equipos hechos desde la app (con quién y cuándo).
+- `Registro`: historial antiguo de camioneta (antes de la v2).
+- Propiedades del script: `HOJA_ID`, `CARPETA_ID`, `SAL` (no borrar `SAL`: invalida todos los PIN).
+
+## Drive
+Carpeta raíz `Check list camionetas` (CARPETA_ID) → `<Tipo>/<Año>/<MM Mes>/CheckList_<ID>_<fecha>_<hora>.pdf`
+y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Drive; el usuario puede bajar PDF o JPG al celular.
+
+## Reglas de negocio acordadas
+- Ingreso con RUT + PIN de 4 dígitos. Datos del conductor (licencias, firma) quedan solo en su celular.
+- Equipo: se elige de la lista (etiqueta "Tipo · Patente", o "Tipo · ID" si no tiene patente). El celular recuerda el último.
+  Cualquier usuario puede agregar equipos y actualizar fechas (con confirmación, fecha nueva > actual, foto opcional, historial).
+- Fatiga y Somnolencia completa (10 preguntas, texto oficial, sin pre-marcar) para TODOS los equipos. Respuestas críticas
+  (1 SÍ, 2 SÍ, 3 NO, 4 SÍ, 5 NO, 8a NO, 8b NO, 9 SÍ) → NO APTO y no se muestra el check list. Pregunta 10 automática. Sin correo.
+- Escala B / M / N/A en todos los equipos, nada pre-marcado; se puede desmarcar tocando de nuevo. M exige describir la falla.
+- Camioneta: ítems críticos según formato oficial; M en no crítico = "apto con observaciones". Demás equipos: cualquier M = NO APTO.
+- Documentos o licencias vencidos → NO APTO automático.
+- Lectura: km entero; horómetro con 1 decimal; acepta . o , y formatea es-CL. Menor que la anterior exige motivo;
+  salto > 800 km/día o > 24 h/día genera alerta (se guarda igual y queda marcado en el Sheet).
+- PDF: pág. 1 check list, pág. 2 Fatiga y Somnolencia. Firma del supervisor en blanco.
+- Códigos de formato: Camioneta CHL-VEH-MITT-SGI-01 (Versión 08-2025, Rev. N°04); Camión pluma CH-EM-MITT-SGI-001
+  (Rev. 08-2020, Versión 00, lista reducida ~29 ítems); Fatiga Rev. 00. Grúa horquilla (24 ítems) y Retroexcavadora
+  (33 ítems agrupados) no tienen código oficial: pendiente que Prevención lo asigne.
+
+## Pendientes
+- Cargar todos los equipos y usuarios en el Sheet.
+- Prevención: asignar código/versión a formatos de grúa horquilla, retroexcavadora y camión pluma reducido.
+- El proyecto antiguo "Check List Camionetas" (cuenta personal) y su implementación vieja: archivar.
