@@ -17,6 +17,9 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   Secrets del repo: `FTP_SERVIDOR`, `FTP_USUARIO`, `FTP_CLAVE`.
 - Es el sitio de la empresa: no tocar nada fuera de `apps.mitt.cl/checklist`.
 
+- En cada cambio de `app/index.html` subir `APP_VER` (al final del script): la app compara su versión con la del
+  servidor y se recarga sola (el ícono de inicio del celular guardaba versiones viejas).
+
 ## Sheet (pestañas)
 - `Usuarios`: Nombre | RUT | PIN | Activo. Usuario nuevo = PIN `1234`; al entrar crea uno propio (se guarda cifrado `h:…`).
   PIN olvidado: escribir `1234` en su celda. Baja: Activo = NO. Bloqueo 15 min tras 5 intentos.

@@ -941,6 +941,21 @@ function renderAll(){
   renderLec();renderQ();renderProg();
 }
 if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
+
+/* ================= Actualización automática =================
+   El ícono en la pantalla de inicio puede quedarse con una copia vieja.
+   Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
+   Subir APP_VER en cada cambio de la app. */
+const APP_VER="2026-12-11c";
+function chkVersion(){
+  fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
+    const m=t.match(/APP_VER="([^"]+)"/);
+    if(m&&m[1]!==APP_VER&&sessionStorage.getItem("chk-recarga")!==m[1]){
+      sessionStorage.setItem("chk-recarga",m[1]);location.replace("./?v="+encodeURIComponent(m[1]));}
+  }).catch(()=>{});
+}
+chkVersion();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVersion();});
 </script>
 </body>
 </html>
