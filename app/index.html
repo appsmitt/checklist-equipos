@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111820">
+<meta name="theme-color" content="#F5F5F5">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -13,7 +13,7 @@
 <title>Check list equipos MITT</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;1,300;1,900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -185,12 +185,77 @@ textarea{resize:vertical}
 .f-decl > div+div{border-left:1px solid #9a9ea4}
 .f-decl .img{height:64px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #1d1f22;margin-top:4px}
 .f-decl .img img{max-height:60px;max-width:200px}
+
+/* ===== Identidad MITT ===== */
+:root,:root{
+  --bg:#F5F5F5!important; --surface:#FFFFFF; --surface-2:#F5F5F5; --ink:#54565A; --ink-2:#666666;
+  --line:#E0E0E0; --amber:#FA8600; --amber-ink:#1C0F01; --ok:#2E7D3A; --ok-bg:#E6F2E6;
+  --bad:#C2311F; --bad-bg:#FBE6E2; --na:#666666; --na-bg:#EEEEEE; --warn:#8A5A00; --warn-bg:#FFF3DA;
+  --font:"Montserrat",Arial,sans-serif; --cond:"Montserrat",Arial,sans-serif; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#F5F5F5;--surface:#FFFFFF;--surface-2:#F5F5F5;--ink:#54565A;--ink-2:#666666;--line:#E0E0E0;--amber:#FA8600;--amber-ink:#1C0F01;--ok:#2E7D3A;--ok-bg:#E6F2E6;--bad:#C2311F;--bad-bg:#FBE6E2;--na:#666666;--na-bg:#EEEEEE;--warn:#8A5A00;--warn-bg:#FFF3DA;color-scheme:light}}
+body{font-size:15px}
+.mbar{position:sticky;top:0;z-index:30;background:#F5F5F5;border-bottom:4px solid #FA8600;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+.mbar-in{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mbar img{height:34px;display:block}
+.mbar span{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#666}
+.wrap{padding-top:14px}
+.top h1{font-family:var(--font);font-weight:900;font-style:italic;font-size:24px;color:#54565A}
+.top p{font-weight:300;font-style:italic}
+.plate{border-radius:4px}
+.sec{border-radius:0 24px 0 0;border-color:#E0E0E0;box-shadow:none}
+.sec-h{border-top:3px solid #FA8600}
+.sec-h h2{font-family:var(--font);font-weight:700;font-size:14px;letter-spacing:1px;text-transform:uppercase;color:#54565A}
+label.f{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#666}
+label.f input,label.f textarea,label.f select{border-radius:2px;background:#FFFFFF;border-color:#CFCFCF;text-transform:none;letter-spacing:0}
+label.f input:focus,label.f textarea:focus,label.f select:focus{outline-color:#FA8600}
+.hint{border-radius:2px}
+.chip{border-radius:2px}
+.grp{font-family:var(--font);font-size:12px;letter-spacing:1px;color:#54565A}
+.q-t{font-size:15px;color:#333}
+.q-n{border-radius:2px;background:#54565A;color:#fff;border-color:#54565A;font-family:var(--font);font-size:12px}
+.seg button,.turno button{border-radius:2px;font-family:var(--font);font-size:15px;font-weight:700}
+.turno button[aria-pressed="true"]{background:#54565A;border-color:#54565A;color:#fff}
+.btn{border-radius:2px;font-family:var(--font);font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:15px;min-height:48px}
+.btn.ghost{background:#fff;border:1.5px solid #54565A;color:#54565A}
+.prog b{font-family:var(--font);font-size:16px}
+.meter{border-radius:0}.meter i{background:#FA8600}
+.bar{border-top:1px solid #E0E0E0}
+.sheet-m{border-radius:0 24px 0 0}
+.sheet-m h3{font-family:var(--font);font-weight:800;font-size:18px;color:#54565A}
+.verdict,.drive,.sig-box,.sig-img,.pad,.prev{border-radius:2px}
+.toast{border-radius:2px;background:#1C0F01;color:#fff}
+.login{margin-top:8vh}
+.login .lg{height:64px;display:block;margin:0 0 26px}
+.login h1{font-family:var(--font);font-weight:900;font-style:italic;font-size:28px;color:#54565A}
+.login p{font-weight:300;font-style:italic}
+.login input,.pinin{font-family:var(--font);font-size:22px!important}
+.summary{font-size:14px}.summary div span{font-size:12px}
+.login .stripe{height:4px;background:#FA8600;width:64px;margin:0 0 14px}
+#vLogin:not([hidden])~.mbar{display:none}
+/* PDF */
+.pg{font-family:"Montserrat",Arial,sans-serif;color:#333}
+.s-head{border:0;border-bottom:4px solid #FA8600;grid-template-columns:170px 1fr 120px}
+.s-head .mid{border:0}
+.s-head .mid small{color:#666;letter-spacing:1px;text-transform:uppercase;font-size:10px}
+.s-head .mid b{font-family:"Montserrat",Arial,sans-serif;font-weight:900;font-style:italic;font-size:22px;color:#54565A}
+.s-meta{border:0;background:#F5F5F5;margin-top:0;color:#54565A;font-weight:600}
+.s-meta div+div{border-left:1px solid #E0E0E0}
+.s-tbl td{border-color:#D0D0D0}.s-tbl td.k{background:#F5F5F5;color:#666;text-transform:uppercase;font-size:9.5px;letter-spacing:.4px}
+.s-q th,.f-q th{background:#1C0F01;border-color:#1C0F01;text-transform:uppercase;letter-spacing:.6px;font-size:10px}
+.s-q td,.f-q td{border-color:#D0D0D0}
+.s-q td.g{background:#F5F5F5;color:#54565A}
+.f-q tr.hdr td{background:#FA8600;color:#1C0F01;text-transform:uppercase;letter-spacing:.6px;font-size:11px}
+.s-obs,.f-decl{border-color:#D0D0D0}.s-obs .t{background:#F5F5F5;color:#666;text-transform:uppercase;letter-spacing:.5px;font-size:10px;border-color:#D0D0D0}
+.s-foot{background:#F5F5F5;border:0;padding:6px 10px;color:#666}
 </style>
 </head>
 <body>
 
 <!-- ===== Ingreso ===== -->
 <div class="login" id="vLogin" hidden>
+  <img class="lg" id="lgLogin" alt="MITT">
+  <div class="stripe"></div>
   <h1>Check list de equipos</h1>
   <p>MITT · Ingresa con tu RUT y tu PIN de 4 dígitos.</p>
   <label class="f">RUT<input id="rutIn" autocomplete="username" inputmode="text" placeholder="12.345.678-9" maxlength="12"></label>
@@ -205,6 +270,7 @@ textarea{resize:vertical}
 </div>
 
 <!-- ===== App ===== -->
+<div class="mbar" id="mbar"><div class="mbar-in"><img id="lgBar" alt="MITT"><span>Check list equipos</span></div></div>
 <div class="wrap" id="vApp" hidden>
   <header class="top">
     <div>
@@ -812,7 +878,7 @@ function buildPg1(v){
     <div class="box"><div class="img">${pf.firma?`<img src="${pf.firma}">`:""}</div><div class="nm">${esc(u.nombre)}</div><div class="rl">Nombre y firma operador</div></div>
     <div class="box"><div class="img"></div><div class="nm"></div><div class="rl">Nombre y firma supervisor</div></div>
   </div>
-  <div class="s-foot"><span>${esc(T.meta[2])} · ${esc(eq.id)}</span><span>Registro digital generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 1 de ${usaFat()?2:1}</span></div>`;
+  <div class="s-foot"><span>${esc(T.meta[2])} · ${esc(eq.id)}</span><span>MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl</span><span>Generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 1 de ${usaFat()?2:1}</span></div>`;
 }
 function buildPg2(checklistHecho){
   const eq=eqActual(),u=S.user,pf=S.pf;
@@ -842,7 +908,7 @@ function buildPg2(checklistHecho){
       <div class="img">${pf.firma?`<img src="${pf.firma}">`:""}</div><div style="text-align:center;font-size:11px;color:#55585d">Firma</div></div>
     <div>Nombre y firma (Supervisor)<div class="img" style="height:92px"></div></div>
   </div>
-  <div class="s-foot"><span>Fatiga y somnolencia · ${esc(eq.id)}</span><span>Registro digital generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 2 de 2</span></div>`;
+  <div class="s-foot"><span>Fatiga y somnolencia · ${esc(eq.id)}</span><span>MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl</span><span>Generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 2 de 2</span></div>`;
 }
 
 /* ================= Generar ================= */
@@ -978,13 +1044,14 @@ function renderAll(){
   $("fecha").value=D.fecha;$("hora").value=D.hora;$("lec").value=D.lec;$("motLec").value=D.motLec||"";$("obs").value=D.obs||"";
   renderLec();renderQ();renderProg();
 }
+$("lgLogin").src=LOGO_MITT;$("lgBar").src=LOGO_MITT;
 if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
 
 /* ================= Actualización automática =================
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-11e";
+const APP_VER="2026-12-11f";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

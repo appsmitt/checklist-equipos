@@ -20,6 +20,9 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
 - En cada cambio de `app/index.html` subir `APP_VER` (al final del script): la app compara su versión con la del
   servidor y se recarga sola (el ícono de inicio del celular guardaba versiones viejas).
 
+- Diseño según identidad MITT (skill identidad-mitt): Montserrat, gris #54565A, naranjo #FA8600, logo real (LOGO_MITT),
+  verde/rojo solo como estado. Sin modo oscuro.
+
 ## Sheet (pestañas)
 - `Usuarios`: Nombre | RUT | PIN | Activo | Alta. Usuario nuevo se auto-registra en la app (nombre, RUT, PIN propio):
   queda Activo SI, columna Alta = "Auto-registro <fecha>" y llega correo de aviso (propiedad `CORREO_AVISO`, si no a apps@).
