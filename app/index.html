@@ -224,7 +224,7 @@ label.f input:focus,label.f textarea:focus,label.f select:focus{outline-color:#F
 .summary{font-size:14px}.summary div span{font-size:12px}
 .login .stripe{height:4px;background:#FA8600;width:64px;margin:0 0 14px}
 #vLogin:not([hidden])~.mbar{display:none}
-.lg-neg{display:none}
+.lg-neg,.mbar img.lg-neg,.login img.lg-neg{display:none}
 .mbar-in span{flex:1;text-align:right}
 .tema-btn{flex:none;width:44px;height:44px;border:1.5px solid #CFCFCF;border-radius:2px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#54565A}
 html.dark .tema-btn{border-color:#5A3A1C;color:#FFFFFF}
@@ -234,7 +234,7 @@ html.dark{
   --line:#5A3A1C; --amber:#FA8600; --amber-ink:#1C0F01; --ok:#6CC277; --ok-bg:#1F3320;
   --bad:#FF7A66; --bad-bg:#46190F; --na:#C9BFB4; --na-bg:#3F2410; --warn:#FCAF00; --warn-bg:#3F2A06; color-scheme:dark;
 }
-html.dark .lg-pos{display:none} html.dark .lg-neg{display:block}
+html.dark .lg-pos,html.dark .mbar img.lg-pos,html.dark .login img.lg-pos{display:none} html.dark .mbar img.lg-neg,html.dark .login img.lg-neg{display:block}
 html.dark .mbar{background:#000000}
 html.dark .mbar span,html.dark label.f,html.dark .grp{color:#D9CFC4}
 html.dark .top h1,html.dark .login h1,html.dark .sec-h h2,html.dark .sheet-m h3,html.dark .q-t{color:#FFFFFF}
@@ -1078,7 +1078,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-11g";
+const APP_VER="2026-12-11h";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
