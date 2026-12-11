@@ -21,7 +21,10 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   servidor y se recarga sola (el ícono de inicio del celular guardaba versiones viejas).
 
 ## Sheet (pestañas)
-- `Usuarios`: Nombre | RUT | PIN | Activo. Usuario nuevo = PIN `1234`; al entrar crea uno propio (se guarda cifrado `h:…`).
+- `Usuarios`: Nombre | RUT | PIN | Activo | Alta. Usuario nuevo se auto-registra en la app (nombre, RUT, PIN propio):
+  queda Activo SI, columna Alta = "Auto-registro <fecha>" y llega correo de aviso (propiedad `CORREO_AVISO`, si no a apps@).
+  RUT ya existente (activo o con NO) no se puede re-registrar. También se puede agregar a mano con PIN `1234`
+  (al entrar crea uno propio, se guarda cifrado `h:…`).
   PIN olvidado: escribir `1234` en su celda. Baja: Activo = NO. Bloqueo 15 min tras 5 intentos.
 - `Equipos`: ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor (km/horas) | Venc. revisión técnica |
   Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo.

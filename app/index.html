@@ -192,13 +192,14 @@ textarea{resize:vertical}
 <!-- ===== Ingreso ===== -->
 <div class="login" id="vLogin" hidden>
   <h1>Check list de equipos</h1>
-  <p>MITT · Ingresa con tu RUT y tu PIN de 4 dígitos.<br>Si es tu primera vez, el PIN es 1234.</p>
+  <p>MITT · Ingresa con tu RUT y tu PIN de 4 dígitos.</p>
   <label class="f">RUT<input id="rutIn" autocomplete="username" inputmode="text" placeholder="12.345.678-9" maxlength="12"></label>
   <div style="height:12px"></div>
   <label class="f">PIN<input id="codIn" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder="••••"></label>
   <div style="height:12px"></div>
   <button class="btn wide" id="codBtn">Ingresar</button>
   <div id="codErr"></div>
+  <div style="text-align:center;margin-top:14px"><button class="link" id="btnReg">¿Primera vez? Regístrate</button></div>
 </div>
 
 <!-- ===== App ===== -->
@@ -350,6 +351,20 @@ textarea{resize:vertical}
     <label class="f">Repite el PIN<input class="pinin" id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
     <div id="pinErr"></div>
     <button class="btn wide" id="pinSave">Guardar PIN</button>
+  </div>
+</div>
+
+<div class="modal" id="mReg" role="dialog" aria-modal="true" aria-labelledby="mRegT">
+  <div class="sheet-m">
+    <h3 id="mRegT">Registro de usuario nuevo</h3>
+    <p class="hint" style="margin:0">Una sola vez. El PIN es tu firma digital en los check list: no lo compartas.</p>
+    <label class="f">Nombre y apellido<input id="regNom" autocomplete="name" maxlength="60"></label>
+    <label class="f">RUT<input id="regRut" inputmode="text" maxlength="12" placeholder="12.345.678-9"></label>
+    <label class="f">Crea tu PIN (4 dígitos)<input class="pinin" id="regP1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+    <label class="f">Repite el PIN<input class="pinin" id="regP2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+    <div id="regErr"></div>
+    <button class="btn wide" id="regSave">Registrarme</button>
+    <button class="link" id="regCancel" style="display:block;margin:8px auto 0">Volver</button>
   </div>
 </div>
 
@@ -512,6 +527,27 @@ async function doLogin(){
     errBox("codErr",/bloqueado/.test(e.message)?e.message:"RUT o PIN incorrecto, o usuario inactivo. Revísalo con tu supervisor.");
   }finally{b.disabled=false;b.textContent="Ingresar";}
 }
+/* Registro de usuario nuevo */
+$("btnReg").addEventListener("click",()=>{["regNom","regP1","regP2"].forEach(id=>$(id).value="");$("regRut").value=$("rutIn").value;errBox("regErr","");
+  $("mReg").classList.add("open");setTimeout(()=>$("regNom").focus(),100);});
+$("regCancel").addEventListener("click",()=>$("mReg").classList.remove("open"));
+$("regRut").addEventListener("blur",e=>{if(normRut(e.target.value))e.target.value=fmtRut(e.target.value);});
+["regP1","regP2"].forEach(id=>$(id).addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,4);}));
+$("regSave").addEventListener("click",async()=>{
+  const nom=$("regNom").value.trim().replace(/\s+/g," "),rut=fmtRut($("regRut").value),p1=$("regP1").value,p2=$("regP2").value;
+  if(nom.length<5||nom.split(" ").length<2){errBox("regErr","Escribe tu nombre y apellido.");return;}
+  if(!rutValido(rut)){errBox("regErr","El RUT no es válido. Revisa el número y el dígito verificador.");return;}
+  if(!/^\d{4}$/.test(p1)){errBox("regErr","El PIN tiene 4 dígitos.");return;}
+  if(p1==="1234"||/^(\d)\1{3}$/.test(p1)){errBox("regErr","Elige un PIN distinto de 1234 y sin repetir el mismo número.");return;}
+  if(p1!==p2){errBox("regErr","Los PIN no coinciden.");return;}
+  const b=$("regSave");b.disabled=true;b.textContent="Registrando…";errBox("regErr","");
+  try{
+    S.user=null;const r=await run("registrar",nom,rut,p1);
+    S.user={rut:r.rut,pin:p1,nombre:r.nombre};S.lastRut=r.rut;S.pf.rut=r.rut;save();
+    $("mReg").classList.remove("open");showApp();openPerfil(true);toast("Registro listo. Completa tus licencias y tu firma una sola vez");
+  }catch(e){errBox("regErr",e.message==="Failed to fetch"?"Sin conexión. Revisa la señal e intenta de nuevo.":e.message);}
+  finally{b.disabled=false;b.textContent="Registrarme";}
+});
 let pinObligatorio=false;
 function abrirPin(oblig){pinObligatorio=oblig;$("pin1").value="";$("pin2").value="";errBox("pinErr","");
   $("mPinT").textContent=oblig?"Crea tu PIN personal":"Cambiar mi PIN";$("mPin").classList.add("open");setTimeout(()=>$("pin1").focus(),100);}
@@ -946,7 +982,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-11c";
+const APP_VER="2026-12-11d";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

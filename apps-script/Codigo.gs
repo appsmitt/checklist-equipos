@@ -9,7 +9,8 @@
  *   Camioneta / Grúa horquilla / Retroexcavadora / Camión pluma   (un registro por check list)
  *   Historial equipos (cambios de fechas hechos desde la app)
  *
- * Propiedades del script:  HOJA_ID, CARPETA_ID
+ * Propiedades del script:  HOJA_ID, CARPETA_ID, SAL, CORREO_AVISO (a quién avisar de registros nuevos;
+ *                          si falta, se avisa a la cuenta dueña del script)
  * Implementación: Aplicación web · Ejecutar como: Yo · Acceso: Cualquier usuario
  */
 
@@ -20,7 +21,7 @@ const TIPOS = {
   camion_pluma:    { hoja: 'Camión pluma',    carpeta: 'Camiones pluma' }
 };
 
-const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo'];
+const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo', 'Alta'];
 const PIN_INICIAL = '1234';
 const H_EQUIPOS = ['ID', 'Tipo', 'Patente', 'Marca', 'Modelo', 'Año', 'Faena', 'Medidor',
   'Venc. revisión técnica', 'Venc. permiso circulación', 'Venc. seguro obligatorio', 'Próxima mantención', 'Activo'];
@@ -52,6 +53,7 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
+    if (req.fn === 'registrar') return json_({ ok: true, data: registrar.apply(null, req.args || []) });
     const fn = FUNCIONES[req.fn];
     if (!fn) return json_({ ok: false, error: 'funcion' });
     const usuario = autenticar_(req.rut, req.pin);
@@ -108,6 +110,69 @@ function esSi_(v) { return /^(si|sí|s|true|1|x)$/i.test(String(v).trim()); }
 
 function login(usuario) {
   return { nombre: usuario.nombre, rut: usuario.rut, cambiarPin: usuario.cambiarPin };
+}
+
+/**
+ * Auto-registro desde la app: crea el usuario activo (SI) y avisa por correo para revisarlo.
+ * Si el RUT ya existe (activo o dado de baja) no se crea de nuevo: una baja (Activo = NO) se respeta.
+ */
+function registrar(nombre, rut, pin) {
+  const n = String(nombre || '').trim().replace(/\s+/g, ' ');
+  const r = normRut_(rut), p = String(pin || '').trim();
+  if (n.length < 5 || n.split(' ').length < 2) throw new Error('Escribe tu nombre y apellido.');
+  if (!rutValido_(r)) throw new Error('El RUT no es válido.');
+  if (!/^\d{4}$/.test(p)) throw new Error('El PIN debe tener 4 dígitos');
+  if (p === PIN_INICIAL || /^(\d)\1{3}$/.test(p)) throw new Error('Elige un PIN distinto de 1234 y sin repetir el mismo número');
+  const cache = CacheService.getScriptCache();
+  const cuenta = parseInt(cache.get('registros_hora') || '0', 10);
+  if (cuenta >= 20) throw new Error('Demasiados registros en la última hora. Intenta más tarde.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const h = hoja_('Usuarios');
+    const filas = h.getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      if (normRut_(filas[i][1]) !== r) continue;
+      if (esSi_(filas[i][3])) throw new Error('Ese RUT ya está registrado. Ingresa con tu PIN; si lo olvidaste, pide a tu supervisor que lo reinicie.');
+      throw new Error('Ese RUT no está habilitado. Habla con tu supervisor.');
+    }
+    const rutFmt = r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1);
+    const ahora = new Date();
+    if (h.getRange(1, 5).getValue() === '') h.getRange(1, 5).setValue('Alta');
+    h.appendRow([n, rutFmt, hashPin_(r, p), 'SI', 'Auto-registro ' + Utilities.formatDate(ahora, 'America/Santiago', 'dd-MM-yyyy HH:mm')]);
+    cache.put('registros_hora', String(cuenta + 1), 3600);
+    avisarRegistro_(n, rutFmt, ahora);
+    return { nombre: n, rut: rutFmt };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function rutValido_(r) {
+  if (r.length < 8) return false;
+  const c = r.slice(0, -1), dv = r.slice(-1);
+  if (!/^\d+$/.test(c)) return false;
+  let s = 0, m = 2;
+  for (let i = c.length - 1; i >= 0; i--) { s += +c[i] * m; m = m === 7 ? 2 : m + 1; }
+  const k = 11 - s % 11;
+  return (k === 11 ? '0' : k === 10 ? 'K' : String(k)) === dv;
+}
+
+function avisarRegistro_(nombre, rut, fecha) {
+  try {
+    const para = PropertiesService.getScriptProperties().getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail();
+    if (!para) return;
+    MailApp.sendEmail({
+      to: para,
+      subject: 'Check list MITT: nuevo usuario registrado — ' + nombre,
+      htmlBody: 'Se registró un usuario nuevo en la app de check list:<br><br>' +
+        '<b>Nombre:</b> ' + nombre + '<br><b>RUT:</b> ' + rut + '<br><b>Fecha:</b> ' +
+        Utilities.formatDate(fecha, 'America/Santiago', 'dd-MM-yyyy HH:mm') + '<br><br>' +
+        'Quedó activo. Si no corresponde, en la pestaña <b>Usuarios</b> cambia Activo a <b>NO</b>.<br>' +
+        '<a href="' + ss_().getUrl() + '">Abrir el Sheet</a>'
+    });
+  } catch (e) { /* el registro vale aunque falle el aviso */ }
 }
 
 /** El usuario reemplaza el PIN inicial (o el suyo) por uno propio de 4 dígitos. */
@@ -383,5 +448,6 @@ function configurar() {
   Logger.log('Listo. Revisa las pestañas Usuarios y Equipos del Sheet.');
 }
 
-/* Usuario nuevo: agrega una fila en Usuarios con Nombre, RUT, PIN 1234 y Activo SI.
+/* Usuario nuevo: se registra solo desde la app (queda Activo SI y llega un correo de aviso),
+   o agrega a mano una fila en Usuarios con Nombre, RUT, PIN 1234 y Activo SI.
    PIN olvidado: escribe 1234 en su celda PIN; en su próximo ingreso crea uno nuevo. */
