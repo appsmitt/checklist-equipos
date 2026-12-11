@@ -1,6 +1,6 @@
 # Que el navegador del celular pida siempre la versión vigente de la app
 <IfModule mod_headers.c>
-  <FilesMatch "\.(html|json)$">
+  <FilesMatch "\.(html|json|js)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>

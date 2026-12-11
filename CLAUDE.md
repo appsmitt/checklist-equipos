@@ -24,6 +24,9 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   verde/rojo solo como estado. Modo oscuro MITT (tierra #1C0F01/#321701, logo negativo LOGO_MITT_NEG):
   automático según el celular, botón ☾/☀ en la barra y selector en Mis datos (S.tema auto/claro/oscuro). PDF siempre claro.
 
+- Instalable (PWA): `sw.js` mínimo sin caché (solo para permitir instalar). Banner "Instala la app" tras ingresar:
+  Android/Chrome abre el diálogo nativo; iPhone muestra pasos (Compartir → Agregar a inicio). Se oculta si ya está instalada.
+
 ## Sheet (pestañas)
 - `Usuarios`: Nombre | RUT | PIN | Activo | Alta. Usuario nuevo se auto-registra en la app (nombre, RUT, PIN propio):
   queda Activo SI, columna Alta = "Auto-registro <fecha>" y llega correo de aviso (propiedad `CORREO_AVISO`, si no a apps@).

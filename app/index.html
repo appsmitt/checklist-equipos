@@ -224,6 +224,11 @@ label.f input:focus,label.f textarea:focus,label.f select:focus{outline-color:#F
 .summary{font-size:14px}.summary div span{font-size:12px}
 .login .stripe{height:4px;background:#FA8600;width:64px;margin:0 0 14px}
 #vLogin:not([hidden])~.mbar{display:none}
+.inst{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid #FA8600;padding:10px 8px 10px 12px;margin-bottom:14px}
+.inst div{flex:1;min-width:0;font-size:14px}.inst b{display:block;font-size:15px}.inst span{color:var(--ink-2);font-size:13px}
+.inst .btn{min-height:44px;padding:10px 14px;font-size:14px}
+.inst-x{flex:none;width:36px;height:44px;border:0;background:none;font-size:24px;color:var(--ink-2);cursor:pointer}
+.pasos{margin:0;padding-left:20px;font-size:15px;line-height:1.6}
 .lg-neg,.mbar img.lg-neg,.login img.lg-neg{display:none}
 .mbar-in span{flex:1;text-align:right}
 .tema-btn{flex:none;width:44px;height:44px;border:1.5px solid #CFCFCF;border-radius:2px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#54565A}
@@ -286,6 +291,11 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
 <!-- ===== App ===== -->
 <div class="mbar" id="mbar"><div class="mbar-in"><img class="lg-pos" id="lgBar" alt="MITT"><img class="lg-neg" id="lgBarN" alt="MITT"><span>Check list equipos</span><button class="tema-btn" id="temaBtn" aria-label="Cambiar a modo oscuro">☾</button></div></div>
 <div class="wrap" id="vApp" hidden>
+  <div class="inst" id="instBox" hidden>
+    <div><b>Instala la app</b><span>Ábrela directo desde la pantalla de inicio, sin navegador.</span></div>
+    <button class="btn" id="instBtn">Instalar</button>
+    <button class="inst-x" id="instX" aria-label="Ocultar">×</button>
+  </div>
   <header class="top">
     <div>
       <h1 id="hTitle">Check list de equipos</h1>
@@ -448,6 +458,14 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
     <div id="regErr"></div>
     <button class="btn wide" id="regSave">Registrarme</button>
     <button class="link" id="regCancel" style="display:block;margin:8px auto 0">Volver</button>
+  </div>
+</div>
+
+<div class="modal" id="mInst" role="dialog" aria-modal="true" aria-labelledby="mInstT">
+  <div class="sheet-m">
+    <h3 id="mInstT">Instalar la app</h3>
+    <div id="instPasos"></div>
+    <button class="btn wide" id="instOk">Entendido</button>
   </div>
 </div>
 
@@ -1061,6 +1079,24 @@ function renderAll(){
   renderLec();renderQ();renderProg();
 }
 $("lgLogin").src=LOGO_MITT;$("lgBar").src=LOGO_MITT;$("lgLoginN").src=LOGO_MITT_NEG;$("lgBarN").src=LOGO_MITT_NEG;
+/* ================= Instalar como app ================= */
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+let instPrompt=null;
+const esApp=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const esIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function renderInst(){$("instBox").hidden=esApp()||S.instOculto===true;}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instPrompt=e;renderInst();});
+window.addEventListener("appinstalled",()=>{instPrompt=null;$("instBox").hidden=true;toast("App instalada. Ábrela desde la pantalla de inicio.");});
+$("instBtn").addEventListener("click",async()=>{
+  if(instPrompt){instPrompt.prompt();const r=await instPrompt.userChoice;instPrompt=null;if(r.outcome==="accepted")$("instBox").hidden=true;return;}
+  $("instPasos").innerHTML=esIOS
+    ?'<ol class="pasos"><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (cuadro con flecha hacia arriba).</li><li>Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>.</li></ol>'
+    :'<ol class="pasos"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> (arriba a la derecha).</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.</li></ol>';
+  $("mInst").classList.add("open");
+});
+$("instOk").addEventListener("click",()=>$("mInst").classList.remove("open"));
+$("instX").addEventListener("click",()=>{S.instOculto=true;save();$("instBox").hidden=true;toast("Puedes instalarla después desde el menú del navegador");});
+renderInst();
 /* Tema: auto (según el celular), claro u oscuro */
 const mqDark=window.matchMedia("(prefers-color-scheme: dark)");
 function aplicarTema(){const t=S.tema||"auto",dark=t==="oscuro"||(t==="auto"&&mqDark.matches);
@@ -1078,7 +1114,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-11h";
+const APP_VER="2026-12-11i";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
