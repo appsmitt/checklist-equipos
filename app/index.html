@@ -244,11 +244,11 @@ textarea{resize:vertical}
   </section>
 
   <section class="sec">
-    <div class="sec-h"><h2>Fatiga y somnolencia</h2></div>
+    <div class="sec-h"><h2 id="fatTitle">Fatiga y somnolencia</h2></div>
     <div class="sec-b">
       <div class="turno" role="group" aria-label="Turno"><button data-turno="DIA">Turno día</button><button data-turno="NOCHE">Turno noche</button></div>
       <div id="fatList"></div>
-      <div class="auto">10. ¿Ha realizado el Check List del vehículo a utilizar? — se marca <b>SÍ</b> automáticamente al completar el check list.</div>
+      <div class="auto" id="fatAuto">10. ¿Ha realizado el Check List del vehículo a utilizar? — se marca <b>SÍ</b> automáticamente al completar el check list.</div>
       <div id="fatHint"></div>
     </div>
   </section>
@@ -390,7 +390,7 @@ const LOGO_PREV="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAACSCAYAAAB7a
 /* ================= Definición de formatos ================= */
 const TIPOS={
   camioneta:{nombre:"Camioneta",titulo:"CHECK LIST CAMIONETAS",meta:["Versión: 08-2025","Revisión N°04","CHL-VEH-MITT-SGI-01"],
-    todosCriticos:false,grupos:[{g:"General",items:[
+    todosCriticos:false,sinFatiga:true,grupos:[{g:"General",items:[
       {t:"Estoy en buenas condiciones físicas y psicológicas para mantener mi condición en alerta y conducir de manera segura",crit:true},
       {t:"Se encuentra documentación del vehículo al día",crit:true},
       {t:"Se encuentran todas las luces operativas",crit:true},
@@ -628,10 +628,13 @@ function trimCanvas(c){
 }
 
 /* ================= Fatiga ================= */
-function fatBloqueos(){return FATIGA.filter(q=>q.bloquea&&D.fat[q.id]===q.bloquea);}
-function fatCompleta(){return FATIGA.every(q=>D.fat[q.id]);}
+// Camioneta: la fatiga va integrada en el ítem 1 del check list oficial; no se usa el cuestionario aparte.
+function usaFat(){const eq=eqActual();return !(eq&&TIPOS[eq.tipo]&&TIPOS[eq.tipo].sinFatiga);}
+function fatBloqueos(){return usaFat()?FATIGA.filter(q=>q.bloquea&&D.fat[q.id]===q.bloquea):[];}
 function renderFat(){
   document.querySelectorAll("[data-turno]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.turno===D.turno)));
+  const uf=usaFat();$("fatTitle").textContent=uf?"Fatiga y somnolencia":"Turno";$("fatAuto").hidden=!uf;
+  if(!uf){$("fatList").innerHTML="";$("fatHint").innerHTML="";return;}
   $("fatList").innerHTML=FATIGA.map(q=>{const a=D.fat[q.id];const bad=v=>q.bloquea===v;
     return `<div class="q" data-f="${q.id}"><div class="q-t"><span class="q-n">${q.id.replace(/[ab]$/,"")}</span><span>${esc(q.t)}</span></div>
      <div class="seg two">${["SI","NO"].map(v=>`<button data-v="${v}" class="${bad(v)?"b":"g"}" aria-pressed="${a===v}">${v==="SI"?"Sí":"No"}</button>`).join("")}</div></div>`;}).join("");
@@ -686,8 +689,8 @@ function renderQ(){
 function itemsM(){const eq=eqActual();if(!eq)return [];return TIPOS[eq.tipo].grupos.flatMap(G=>G.items).filter(it=>D.ans[it.n]==="M");}
 function renderProg(){
   const eq=eqActual();const T=eq?TIPOS[eq.tipo]:null;
-  const nf=FATIGA.filter(q=>D.fat[q.id]).length,nc=T?Object.keys(D.ans).filter(k=>D.ans[k]&&+k<=T.total).length:0;
-  const tot=FATIGA.length+(T?T.total:0),bl=fatBloqueos().length;
+  const uf=usaFat(),nf=uf?FATIGA.filter(q=>D.fat[q.id]).length:0,nc=T?Object.keys(D.ans).filter(k=>D.ans[k]&&+k<=T.total).length:0;
+  const tot=(uf?FATIGA.length:0)+(T?T.total:0),bl=fatBloqueos().length;
   if(bl){$("progTxt").textContent="No apto";$("progSub").textContent="por fatiga y somnolencia";$("meter").style.width="100%";return;}
   $("progTxt").textContent=(nf+nc)+" de "+tot;
   const m=itemsM().length;$("progSub").textContent=m?m+(m>1?" ítems en M":" ítem en M"):"respondidas";
@@ -714,7 +717,7 @@ function validate(){
   const eq=eqActual();if(!eq)return "Elige el equipo.";
   if(!S.pf.firma){openPerfil(true);return "Falta tu firma (en Mis datos).";}
   if(!S.pf.rut){openPerfil(true);return "Falta tu RUT (en Mis datos).";}
-  const ff=FATIGA.filter(q=>!D.fat[q.id]);if(ff.length)return "Falta responder fatiga y somnolencia: pregunta "+ff.map(q=>q.id).join(", ")+".";
+  const ff=usaFat()?FATIGA.filter(q=>!D.fat[q.id]):[];if(ff.length)return "Falta responder fatiga y somnolencia: pregunta "+ff.map(q=>q.id).join(", ")+".";
   if(fatBloqueos().length)return null;
   if(!D.fecha)return "Falta la fecha.";
   const s=lecEstado();if(s.n==null)return "Falta la lectura del "+(eq.medidor==="km"?"kilometraje":"horómetro")+".";
@@ -771,7 +774,7 @@ function buildPg1(v){
     <div class="box"><div class="img">${pf.firma?`<img src="${pf.firma}">`:""}</div><div class="nm">${esc(u.nombre)}</div><div class="rl">Nombre y firma operador</div></div>
     <div class="box"><div class="img"></div><div class="nm"></div><div class="rl">Nombre y firma supervisor</div></div>
   </div>
-  <div class="s-foot"><span>${esc(T.meta[2])} · ${esc(eq.id)}</span><span>Registro digital generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 1 de 2</span></div>`;
+  <div class="s-foot"><span>${esc(T.meta[2])} · ${esc(eq.id)}</span><span>Registro digital generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 1 de ${usaFat()?2:1}</span></div>`;
 }
 function buildPg2(checklistHecho){
   const eq=eqActual(),u=S.user,pf=S.pf;
@@ -813,9 +816,9 @@ async function generate(){
   try{
     const v=verdict(),bloq=fatBloqueos().length>0;
     if(!bloq)buildPg1(v);
-    buildPg2(!bloq);
+    const uf=usaFat();if(uf)buildPg2(!bloq);
     try{await document.fonts.ready;}catch(e){}
-    const pages=bloq?[$("pg2")]:[$("pg1"),$("pg2")];
+    const pages=bloq?[$("pg2")]:uf?[$("pg1"),$("pg2")]:[$("pg1")];
     await Promise.all(pages.flatMap(p=>[...p.querySelectorAll("img")]).map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
     const canv=[];for(const p of pages)canv.push(await snap(p));
     const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
@@ -837,9 +840,9 @@ function buildPayload(v,pdfB64,nombre){
   const m=itemsM();
   let alerta="";if(s.menor)alerta="Lectura menor a la anterior: "+D.motLec.trim();else if(s.salto)alerta=s.txt;
   return {tipo:eq.tipo,equipoId:eq.id,fecha:D.fecha,hora:D.hora,turno:D.turno==="DIA"?"Día":"Noche",
-    lectura:bloq?null:s.n,alertaLectura:bloq?"":alerta,fatiga:bloq?"NO APTO":"APTO",resultado:v.corto+(v.cls==="bad"?" — "+v.txt.replace(/^.*?—\s*/,""):""),
+    lectura:bloq?null:s.n,alertaLectura:bloq?"":alerta,fatiga:usaFat()?(bloq?"NO APTO":"APTO"):(D.ans[1]==="M"?"NO APTO (ítem 1)":D.ans[1]==="B"?"APTO (ítem 1)":"—"),resultado:v.corto+(v.cls==="bad"?" — "+v.txt.replace(/^.*?—\s*/,""):""),
     itemsM:m.map(it=>it.n+". "+it.t).join(" | "),observaciones:obsLineas().join(" | "),
-    respFatiga:FATIGA.map(q=>q.id+":"+(D.fat[q.id]||"")).join(" ")+" 10:"+(bloq?"NO":"SI"),
+    respFatiga:!usaFat()?"Integrada en ítem 1 del check list":FATIGA.map(q=>q.id+":"+(D.fat[q.id]||"")).join(" ")+" 10:"+(bloq?"NO":"SI"),
     respChecklist:bloq?"":T.grupos.flatMap(G=>G.items).map(it=>it.n+":"+(D.ans[it.n]==="NA"?"N/A":D.ans[it.n]||"")).join(" "),
     pdfBase64:pdfB64,nombreBase:nombre};
 }
