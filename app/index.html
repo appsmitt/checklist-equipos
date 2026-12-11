@@ -176,9 +176,9 @@ textarea{resize:vertical}
 .f-q{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px}
 .f-q td{border:1px solid #9a9ea4;padding:7px 8px}
 .f-q td.n{width:34px;text-align:center;font-weight:700}
-.f-q td.c{width:62px;text-align:center;font-weight:700;font-size:12px}
-.f-q td.c.on{background:#3B3D41;color:#fff}
-.f-q td.c.on.alarm{background:#B3261E}
+.f-q td.c{width:46px;text-align:center;font-weight:700;font-size:15px}
+.f-q th{background:#3B3D41;color:#fff;font-weight:600;padding:5px 6px;font-size:11px;border:1px solid #3B3D41}
+.f-q tr.ism td{background:#FCEDEA}
 .f-q tr.hdr td{background:#F2A900;font-weight:700;text-align:center;font-size:12px}
 .f-decl{display:grid;grid-template-columns:1.15fr 1fr;border:1px solid #9a9ea4;margin-top:10px}
 .f-decl > div{padding:10px 12px;font-size:12.5px;line-height:1.6}
@@ -778,8 +778,10 @@ function buildPg1(v){
 }
 function buildPg2(checklistHecho){
   const eq=eqActual(),u=S.user,pf=S.pf;
-  const fila=(n,txt,a,bloquea)=>`<tr><td class="n">${n}</td><td>${esc(txt)}</td>
-    <td class="c ${a==="SI"?"on"+(bloquea==="SI"?" alarm":""):""}">SÍ</td><td class="c ${a==="NO"?"on"+(bloquea==="NO"?" alarm":""):""}">NO</td></tr>`;
+  // mismo formato que B/M del check list: ✓ verde en la respuesta segura, ✗ roja en la que bloquea
+  const mk=(a,v,bloquea)=>a!==v?"":(bloquea===v?MK.M:MK.B);
+  const fila=(n,txt,a,bloquea)=>`<tr class="${a&&a===bloquea?"ism":""}"><td class="n">${n}</td><td>${esc(txt)}</td>
+    <td class="c">${mk(a,"SI",bloquea)}</td><td class="c">${mk(a,"NO",bloquea)}</td></tr>`;
   const q=id=>FATIGA.find(x=>x.id===id);
   const rows=["1","2","3","4","5","6","7"].map(id=>fila(id+".-",q(id).t,D.fat[id],q(id).bloquea)).join("")+
     fila("8.-","¿Cuenta con su equipo de protección personal?",D.fat["8a"],"NO")+
@@ -794,7 +796,7 @@ function buildPg2(checklistHecho){
     <tr><td class="k">Marca</td><td class="v">${esc(eq.marca)} ${esc(eq.modelo)}</td><td class="k">Fecha</td><td class="v">${fmtD(D.fecha)}  ${esc(D.hora)}</td></tr>
     <tr><td class="k">Faena</td><td class="v">${esc(eq.faena||"—")}</td><td class="k">Turno</td><td class="v">${D.turno==="DIA"?"Día":"Noche"}</td></tr>
   </table>
-  <table class="f-q"><tr class="hdr"><td colspan="4">Cuestionario de alerta temprana de fatiga y somnolencia</td></tr>${rows}</table>
+  <table class="f-q"><tr class="hdr"><td colspan="4">Cuestionario de alerta temprana de fatiga y somnolencia</td></tr><tr><th>N°</th><th style="text-align:left">Pregunta</th><th>SÍ</th><th>NO</th></tr>${rows}</table>
   <div class="s-res ${bl.length?"bad":"ok"}"><span>${bl.length?"NO APTO — no debe operar ni conducir (pregunta "+bl.map(x=>x.id).join(", ")+")":"APTO — sin alertas de fatiga y somnolencia"}</span></div>
   <div class="s-obs"><div class="t">Observaciones</div><div class="b">${esc(D.obs.trim()||"Sin observaciones.")}</div></div>
   <div class="f-decl">
