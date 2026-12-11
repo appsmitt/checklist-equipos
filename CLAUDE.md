@@ -26,6 +26,8 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
 
 - Instalable (PWA): `sw.js` mínimo sin caché (solo para permitir instalar). Banner "Instala la app" tras ingresar:
   Android/Chrome abre el diálogo nativo; iPhone muestra pasos (Compartir → Agregar a inicio). Se oculta si ya está instalada.
+  Ícono: B2 con fondo tierra (icon-192/512, apple-touch-icon, favicon-32). Si se cambia: renombrar los archivos
+  (p. ej. icon-512-v2.png) y actualizar manifest e index; Android (WebAPK) lo actualiza solo, iPhone requiere reinstalar.
 
 ## Sheet (pestañas)
 - `Usuarios`: Nombre | RUT | PIN | Activo | Alta. Usuario nuevo se auto-registra en la app (nombre, RUT, PIN propio):
