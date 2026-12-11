@@ -21,7 +21,8 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   servidor y se recarga sola (el ícono de inicio del celular guardaba versiones viejas).
 
 - Diseño según identidad MITT (skill identidad-mitt): Montserrat, gris #54565A, naranjo #FA8600, logo real (LOGO_MITT),
-  verde/rojo solo como estado. Sin modo oscuro.
+  verde/rojo solo como estado. Modo oscuro MITT (tierra #1C0F01/#321701, logo negativo LOGO_MITT_NEG):
+  automático según el celular, botón ☾/☀ en la barra y selector en Mis datos (S.tema auto/claro/oscuro). PDF siempre claro.
 
 ## Sheet (pestañas)
 - `Usuarios`: Nombre | RUT | PIN | Activo | Alta. Usuario nuevo se auto-registra en la app (nombre, RUT, PIN propio):
