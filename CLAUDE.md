@@ -43,7 +43,8 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
 - Propiedades del script: `HOJA_ID`, `CARPETA_ID`, `SAL` (no borrar `SAL`: invalida todos los PIN).
 
 ## Drive
-Carpeta raíz `Check list camionetas` (CARPETA_ID) → `<Tipo>/<Año>/<MM Mes>/CheckList_<ID>_<fecha>_<hora>.pdf`
+Carpeta raíz `Check list camionetas` (CARPETA_ID) → `<Tipo>/<Año>/<MM Mes>/CheckList_<Patente o ID>_<fecha>_<hora>.pdf`
+(camioneta y camión pluma: patente, o ID si no tiene; grúa horquilla y retroexcavadora: ID)
 y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Drive; el usuario puede bajar PDF o JPG al celular.
 
 ## Reglas de negocio acordadas

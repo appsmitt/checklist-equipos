@@ -947,7 +947,9 @@ function buildPg2(checklistHecho){
 
 /* ================= Generar ================= */
 let out=null;
-function fileBase(){const eq=eqActual();return ("CheckList_"+(eq.id||"equipo")+"_"+D.fecha+"_"+D.hora.replace(":","")).replace(/[^\w\-]/g,"");}
+// Camioneta y camión pluma: patente (si no tiene, el ID). Grúas y retroexcavadoras: ID interno.
+function fileBase(){const eq=eqActual(),porPatente=eq.tipo==="camioneta"||eq.tipo==="camion_pluma";
+  return ("CheckList_"+((porPatente&&eq.patente)||eq.id||"equipo")+"_"+D.fecha+"_"+D.hora.replace(":","")).replace(/[^\w\-]/g,"");}
 async function snap(el){return html2canvas(el,{scale:1.6,backgroundColor:"#ffffff",useCORS:true,logging:false,windowWidth:794,x:0,y:0,scrollX:0,scrollY:0});}
 async function generate(){
   const err=validate();if(err){toast(err);return;}
@@ -1114,7 +1116,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-11j";
+const APP_VER="2026-12-12a";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
