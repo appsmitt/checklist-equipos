@@ -1,0 +1,61 @@
+<!-- ===== En <head> ===== -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="<Nombre corto>">
+
+<!-- ===== CSS ===== -->
+<style>
+.inst{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid #FA8600;padding:10px 8px 10px 12px;margin-bottom:14px}
+.inst div{flex:1;min-width:0;font-size:14px}.inst b{display:block;font-size:15px}.inst span{color:var(--ink-2);font-size:13px}
+.inst-x{flex:none;width:36px;height:44px;border:0;background:none;font-size:24px;cursor:pointer}
+.pasos{margin:0;padding-left:20px;font-size:15px;line-height:1.6}
+</style>
+
+<!-- ===== Banner (arriba de la vista principal, después de ingresar) ===== -->
+<div class="inst" id="instBox" hidden>
+  <div><b>Instala la app</b><span>Ábrela directo desde la pantalla de inicio, sin navegador.</span></div>
+  <button class="btn" id="instBtn">Instalar</button>
+  <button class="inst-x" id="instX" aria-label="Ocultar">×</button>
+</div>
+
+<!-- ===== Modal con pasos (iPhone o navegador sin diálogo nativo) ===== -->
+<div class="modal" id="mInst" role="dialog" aria-modal="true">
+  <div class="sheet-m"><h3>Instalar la app</h3><div id="instPasos"></div>
+    <button class="btn wide" id="instOk">Entendido</button></div>
+</div>
+
+<script>
+/* ---- Instalar como app ---- */
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+let instPrompt=null;
+const esApp=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const esIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function renderInst(){instBox.hidden=esApp()||localStorage.getItem("instOculto")==="1";}
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();instPrompt=e;renderInst();});
+addEventListener("appinstalled",()=>{instPrompt=null;instBox.hidden=true;});
+instBtn.onclick=async()=>{
+  if(instPrompt){instPrompt.prompt();const r=await instPrompt.userChoice;instPrompt=null;if(r.outcome==="accepted")instBox.hidden=true;return;}
+  instPasos.innerHTML=esIOS
+    ?'<ol class="pasos"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (cuadro con flecha).</li><li>Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>.</li></ol>'
+    :'<ol class="pasos"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b>.</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.</li></ol>';
+  mInst.classList.add("open");
+};
+instOk.onclick=()=>mInst.classList.remove("open");
+instX.onclick=()=>{localStorage.setItem("instOculto","1");instBox.hidden=true;};
+renderInst();
+
+/* ---- Recarga automática cuando hay versión nueva ----
+   Subir APP_VER en CADA cambio publicado. */
+const APP_VER="AAAA-MM-DDa";
+function chkVersion(){
+  fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
+    const m=t.match(/APP_VER="([^"]+)"/);
+    if(m&&m[1]!==APP_VER&&sessionStorage.getItem("recarga")!==m[1]){
+      sessionStorage.setItem("recarga",m[1]);location.replace("./?v="+encodeURIComponent(m[1]));}
+  }).catch(()=>{});
+}
+chkVersion();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVersion();});
+</script>
