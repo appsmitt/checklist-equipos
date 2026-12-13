@@ -21,13 +21,15 @@ const TIPOS = {
   camion_pluma:    { hoja: 'Camión pluma',    carpeta: 'Camiones pluma' }
 };
 
-const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo', 'Alta'];
+const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo', 'Alta', 'Rol'];
 const PIN_INICIAL = '1234';
 const H_EQUIPOS = ['ID', 'Tipo', 'Patente', 'Marca', 'Modelo', 'Año', 'Faena', 'Medidor',
   'Venc. revisión técnica', 'Venc. permiso circulación', 'Venc. seguro obligatorio', 'Próxima mantención', 'Activo'];
 const H_REGISTRO = ['Fecha', 'Hora', 'Turno', 'Equipo', 'Patente', 'Operador', 'RUT', 'Lectura', 'Unidad',
   'Fatiga', 'Resultado', 'Ítems en M', 'Observaciones', 'Alerta lectura', 'PDF', 'Registrado el',
-  'Respuestas fatiga', 'Respuestas check list'];
+  'Respuestas fatiga', 'Respuestas check list', 'Estado firma', 'Supervisor', 'Firmado el', 'Código firma'];
+// Columnas (1-based) de la firma del supervisor en las hojas de registro
+const C_PDF = 15, C_ESTADO = 19, C_SUP = 20, C_FIRMADO = 21, C_CODIGO = 22;
 const H_HISTORIAL = ['Fecha', 'Usuario', 'Equipo', 'Campo', 'Anterior', 'Nuevo', 'Respaldo'];
 
 // Campos de Equipos que la app puede actualizar -> columna (1-based)
@@ -42,7 +44,8 @@ const NOMBRE_CAMPO = {
 const MESES = ['01 Enero','02 Febrero','03 Marzo','04 Abril','05 Mayo','06 Junio',
                '07 Julio','08 Agosto','09 Septiembre','10 Octubre','11 Noviembre','12 Diciembre'];
 
-const FUNCIONES = { login: login, cambiarPin: cambiarPin, getEquipos: getEquipos, guardar: guardar, actualizarEquipo: actualizarEquipo, agregarEquipo: agregarEquipo };
+const FUNCIONES = { login: login, cambiarPin: cambiarPin, getEquipos: getEquipos, guardar: guardar, actualizarEquipo: actualizarEquipo, agregarEquipo: agregarEquipo,
+  verParaFirmar: verParaFirmar, firmar: firmar };
 
 /* ================= entrada HTTP ================= */
 
@@ -96,7 +99,8 @@ function autenticar_(rut, pin) {
     const ok = inicial ? p === PIN_INICIAL : guardado === hashPin_(r, p);
     if (ok) {
       cache.remove(key);
-      return { nombre: String(f[0]).trim(), rut: String(f[1]).trim(), rutNorm: r, fila: i + 1, cambiarPin: inicial };
+      return { nombre: String(f[0]).trim(), rut: String(f[1]).trim(), rutNorm: r, fila: i + 1, cambiarPin: inicial,
+               supervisor: /supervisor/i.test(String(f[5] || '')) };
     }
     break;
   }
@@ -109,7 +113,7 @@ function esSi_(v) { return /^(si|sí|s|true|1|x)$/i.test(String(v).trim()); }
 /* ================= funciones de la app ================= */
 
 function login(usuario) {
-  return { nombre: usuario.nombre, rut: usuario.rut, cambiarPin: usuario.cambiarPin };
+  return { nombre: usuario.nombre, rut: usuario.rut, cambiarPin: usuario.cambiarPin, supervisor: usuario.supervisor };
 }
 
 /**
@@ -140,7 +144,8 @@ function registrar(nombre, rut, pin) {
     const rutFmt = r.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + r.slice(-1);
     const ahora = new Date();
     if (h.getRange(1, 5).getValue() === '') h.getRange(1, 5).setValue('Alta');
-    h.appendRow([n, rutFmt, hashPin_(r, p), 'SI', 'Auto-registro ' + Utilities.formatDate(ahora, 'America/Santiago', 'dd-MM-yyyy HH:mm')]);
+    if (h.getRange(1, 6).getValue() === '') h.getRange(1, 6).setValue('Rol');
+    h.appendRow([n, rutFmt, hashPin_(r, p), 'SI', 'Auto-registro ' + Utilities.formatDate(ahora, 'America/Santiago', 'dd-MM-yyyy HH:mm'), 'Operador']);
     cache.put('registros_hora', String(cuenta + 1), 3600);
     avisarRegistro_(n, rutFmt, ahora);
     return { nombre: n, rut: rutFmt };
@@ -211,7 +216,9 @@ function getEquipos(usuario) {
 /**
  * Guarda un check list.
  * p = { tipo, equipoId, fecha:'YYYY-MM-DD', hora, turno, lectura, alertaLectura, fatiga:'APTO'|'NO APTO',
- *       resultado, itemsM, observaciones, respFatiga, respChecklist, pdfBase64, nombreBase }
+ *       resultado, itemsM, observaciones, respFatiga, respChecklist, pdfBase64, nombreBase,
+ *       datos (todo lo necesario para volver a generar el PDF con la firma del supervisor),
+ *       autofirma (true si el mismo supervisor hace el check list y firma en ambos lados) }
  */
 function guardar(usuario, p) {
   const tipo = TIPOS[p.tipo];
@@ -237,14 +244,105 @@ function guardar(usuario, p) {
 
     const fechaCL = p.fecha.split('-').reverse().join('-');
     const hoja = hoja_(tipo.hoja);
+    encabezadosFirma_(hoja);
+    if (p.autofirma && !usuario.supervisor) throw new Error('Solo un usuario con Rol Supervisor puede firmar como supervisor');
+    // Código secreto del link de firma + datos para volver a generar el PDF
+    const codigo = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    if (p.datos) {
+      obtenerCarpeta_(raiz_(), '_datos firma').createFile(
+        Utilities.newBlob(JSON.stringify(p.datos), 'application/json', codigo + '.json'));
+    }
+    const ahora = new Date();
+    const estado = p.autofirma ? 'Firmado (mismo supervisor)' : (p.datos ? 'Pendiente' : '');
     hoja.appendRow([fechaCL, p.hora, p.turno, eq.id, eq.patente, usuario.nombre, usuario.rut,
       p.lectura, eq.medidor === 'h' ? 'horas' : 'km', p.fatiga, p.resultado, p.itemsM || '',
-      p.observaciones || '', alerta, pdf.getUrl(), new Date(), p.respFatiga || '', p.respChecklist || '']);
+      p.observaciones || '', alerta, pdf.getUrl(), ahora, p.respFatiga || '', p.respChecklist || '',
+      estado, p.autofirma ? usuario.nombre : '', p.autofirma ? ahora : '', p.datos ? codigo : '']);
     const fila = hoja.getLastRow();
     if (/no apto/i.test(p.resultado)) hoja.getRange(fila, 11).setFontColor('#B3261E').setFontWeight('bold');
     if (alerta) hoja.getRange(fila, 14).setBackground('#FFF2D4');
 
-    return { carpeta: tipo.carpeta + ' / ' + anio + ' / ' + MESES[parseInt(mes, 10) - 1], pdfUrl: pdf.getUrl() };
+    if (estado === 'Pendiente') hoja.getRange(fila, C_ESTADO).setBackground('#FFF2D4');
+    return { carpeta: tipo.carpeta + ' / ' + anio + ' / ' + MESES[parseInt(mes, 10) - 1], pdfUrl: pdf.getUrl(),
+             codigo: p.datos && !p.autofirma ? codigo : '', estado: estado };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ================= firma del supervisor ================= */
+
+function encabezadosFirma_(hoja) {
+  if (hoja.getRange(1, C_ESTADO).getValue() !== '') return;
+  hoja.getRange(1, C_ESTADO, 1, 4).setValues([['Estado firma', 'Supervisor', 'Firmado el', 'Código firma']])
+    .setFontWeight('bold').setBackground('#3B3D41').setFontColor('#FFFFFF');
+}
+
+/** Busca el registro por su código de firma en todas las hojas de registro. */
+function buscarPorCodigo_(codigo) {
+  const c = String(codigo || '').replace(/[^0-9a-f]/gi, '');
+  if (c.length < 32) throw new Error('Link de firma no válido');
+  const ss = ss_();
+  for (const k of Object.keys(TIPOS)) {
+    const h = ss.getSheetByName(TIPOS[k].hoja);
+    if (!h || h.getLastRow() < 2 || h.getLastColumn() < C_CODIGO) continue;
+    const v = h.getRange(2, C_CODIGO, h.getLastRow() - 1, 1).getValues();
+    for (let i = v.length - 1; i >= 0; i--) {
+      if (String(v[i][0]) === c) return { hoja: h, fila: i + 2, codigo: c };
+    }
+  }
+  throw new Error('No se encontró el check list de este link');
+}
+
+function datosFirma_(codigo) {
+  const it = obtenerCarpeta_(raiz_(), '_datos firma').getFilesByName(codigo + '.json');
+  if (!it.hasNext()) throw new Error('Faltan los datos de este check list');
+  return JSON.parse(it.next().getBlob().getDataAsString());
+}
+
+/** El supervisor abre el link: devuelve los datos para mostrar el check list y su estado. */
+function verParaFirmar(usuario, codigo) {
+  const reg = buscarPorCodigo_(codigo);
+  const fila = reg.hoja.getRange(reg.fila, 1, 1, C_CODIGO).getValues()[0];
+  const firmado = /firmado/i.test(String(fila[C_ESTADO - 1]));
+  return {
+    estado: String(fila[C_ESTADO - 1]),
+    supervisor: String(fila[C_SUP - 1]),
+    firmadoEl: fila[C_FIRMADO - 1] instanceof Date
+      ? Utilities.formatDate(fila[C_FIRMADO - 1], 'America/Santiago', 'dd-MM-yyyy HH:mm') : '',
+    puedeFirmar: usuario.supervisor && !firmado,
+    esSupervisor: usuario.supervisor,
+    datos: firmado ? null : datosFirma_(reg.codigo)
+  };
+}
+
+/** El supervisor firma: reemplaza el PDF en Drive por el que trae ambas firmas. */
+function firmar(usuario, codigo, pdfBase64) {
+  if (!usuario.supervisor) throw new Error('Solo un usuario con Rol Supervisor puede firmar');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const reg = buscarPorCodigo_(codigo);
+    const h = reg.hoja, fila = reg.fila;
+    const estado = String(h.getRange(fila, C_ESTADO).getValue());
+    if (/firmado/i.test(estado)) {
+      throw new Error('Este check list ya fue firmado por ' + h.getRange(fila, C_SUP).getValue());
+    }
+    const url = String(h.getRange(fila, C_PDF).getValue());
+    const id = (url.match(/[-\w]{25,}/) || [])[0];
+    const viejo = DriveApp.getFileById(id);
+    const carpeta = viejo.getParents().next();
+    const nuevo = carpeta.createFile(
+      Utilities.newBlob(Utilities.base64Decode(pdfBase64), 'application/pdf', viejo.getName()));
+    viejo.setTrashed(true);
+    const ahora = new Date();
+    h.getRange(fila, C_PDF).setValue(nuevo.getUrl());
+    h.getRange(fila, C_ESTADO, 1, 3).setValues([['Firmado', usuario.nombre, ahora]]);
+    h.getRange(fila, C_ESTADO).setBackground(null);
+    // Los datos ya no se necesitan
+    const it = obtenerCarpeta_(raiz_(), '_datos firma').getFilesByName(reg.codigo + '.json');
+    while (it.hasNext()) it.next().setTrashed(true);
+    return { pdfUrl: nuevo.getUrl() };
   } finally {
     lock.releaseLock();
   }
@@ -429,6 +527,8 @@ function configurar() {
 
   const lista = vals => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
   us.getRange('D2:D500').setDataValidation(lista(['SI', 'NO']));
+  if (String(us.getRange('F1').getValue()) === '') us.getRange('E1:F1').setValues([['Alta', 'Rol']]);
+  us.getRange('F2:F500').setDataValidation(lista(['Operador', 'Supervisor']));
   eq.getRange('B2:B500').setDataValidation(lista(['Camioneta', 'Grúa horquilla', 'Retroexcavadora', 'Camión pluma']));
   eq.getRange('H2:H500').setDataValidation(lista(['km', 'horas']));
   eq.getRange('M2:M500').setDataValidation(lista(['SI', 'NO']));
@@ -448,6 +548,8 @@ function configurar() {
   Logger.log('Listo. Revisa las pestañas Usuarios y Equipos del Sheet.');
 }
 
-/* Usuario nuevo: se registra solo desde la app (queda Activo SI y llega un correo de aviso),
+/* Supervisor: en Usuarios, columna Rol = Supervisor. Puede firmar check lists desde el link "Enviar a supervisor"
+   y marcar "Soy el supervisor" para firmar en ambos lados su propio check list.
+   Usuario nuevo: se registra solo desde la app (queda Activo SI y llega un correo de aviso),
    o agrega a mano una fila en Usuarios con Nombre, RUT, PIN 1234 y Activo SI.
    PIN olvidado: escribe 1234 en su celda PIN; en su próximo ingreso crea uno nuevo. */

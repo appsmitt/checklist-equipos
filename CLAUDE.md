@@ -34,10 +34,12 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   queda Activo SI, columna Alta = "Auto-registro <fecha>" y llega correo de aviso (propiedad `CORREO_AVISO`, si no a apps@).
   RUT ya existente (activo o con NO) no se puede re-registrar. También se puede agregar a mano con PIN `1234`
   (al entrar crea uno propio, se guarda cifrado `h:…`).
+  Columna F `Rol`: Operador / Supervisor (solo Supervisor puede firmar como supervisor).
   PIN olvidado: escribir `1234` en su celda. Baja: Activo = NO. Bloqueo 15 min tras 5 intentos.
 - `Equipos`: ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor (km/horas) | Venc. revisión técnica |
   Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo.
 - Registros: `Camioneta`, `Grúa horquilla`, `Retroexcavadora`, `Camión pluma` (una fila por check list).
+  Columnas S–V: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma.
 - `Historial equipos`: cambios de fechas y altas de equipos hechos desde la app (con quién y cuándo).
 - `Registro`: historial antiguo de camioneta (antes de la v2).
 - Propiedades del script: `HOJA_ID`, `CARPETA_ID`, `SAL` (no borrar `SAL`: invalida todos los PIN).
@@ -58,7 +60,13 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
 - Documentos o licencias vencidos → NO APTO automático.
 - Lectura: km entero; horómetro con 1 decimal; acepta . o , y formatea es-CL. Menor que la anterior exige motivo;
   salto > 800 km/día o > 24 h/día genera alerta (se guarda igual y queda marcado en el Sheet).
-- PDF: pág. 1 check list, pág. 2 Fatiga y Somnolencia. Firma del supervisor en blanco.
+- PDF: pág. 1 check list, pág. 2 Fatiga y Somnolencia.
+- Firma del supervisor: al guardar, el servidor crea un código secreto y guarda los datos del check list (incl. firma
+  del operador) en Drive `_datos firma/<código>.json`. Botón "Enviar a supervisor" comparte el link `?firmar=<código>`
+  (WhatsApp/compartir). El supervisor entra con RUT+PIN (Rol Supervisor), ve el check list, firma; su celular vuelve a
+  generar el PDF idéntico con ambas firmas y el servidor reemplaza el PDF en Drive (el viejo a la papelera), marca
+  Firmado y borra el JSON. Solo firma (sin rechazo). Link de un solo uso. El operador conserva en su celular la versión
+  con solo su firma. Casilla "Soy el supervisor" (solo Rol Supervisor): firma en ambos lados, queda Firmado de inmediato.
 - Códigos de formato: Camioneta CHL-VEH-MITT-SGI-01 (Versión 08-2025, Rev. N°04); Camión pluma CH-EM-MITT-SGI-001
   (Rev. 08-2020, Versión 00, lista reducida ~29 ítems); Fatiga Rev. 00. Grúa horquilla (24 ítems) y Retroexcavadora
   (33 ítems agrupados) no tienen código oficial: pendiente que Prevención lo asigne.

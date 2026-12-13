@@ -237,6 +237,8 @@ label.f input:focus,label.f textarea:focus,label.f select:focus{outline-color:#F
 .inst .btn{min-height:44px;padding:10px 14px;font-size:14px}
 .inst-x{flex:none;width:36px;height:44px;border:0;background:none;font-size:24px;color:var(--ink-2);cursor:pointer}
 .pasos{margin:0;padding-left:20px;font-size:15px;line-height:1.6}
+.chk{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:12px;border:1.5px solid var(--line);background:var(--surface-2);font-size:15px;cursor:pointer}
+.chk input{width:24px;height:24px;flex:none;margin:0;accent-color:#FA8600}
 .lg-neg,.mbar img.lg-neg,.login img.lg-neg{display:none}
 .mbar-in span{flex:1;text-align:right}
 .tema-btn{flex:none;width:44px;height:44px;border:1.5px solid #CFCFCF;border-radius:2px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#54565A}
@@ -298,6 +300,25 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
 
 <!-- ===== App ===== -->
 <div class="mbar" id="mbar"><div class="mbar-in"><img class="lg-pos" id="lgBar" alt="MITT"><img class="lg-neg" id="lgBarN" alt="MITT"><span>Check list equipos</span><button class="tema-btn" id="temaBtn" aria-label="Cambiar a modo oscuro">☾</button></div></div>
+<div class="wrap" id="vFirma" hidden>
+  <header class="top"><div><h1>Firma de supervisor</h1><p id="fSub">MITT</p></div></header>
+  <section class="sec">
+    <div class="sec-h"><h2 id="fTit">Check list</h2></div>
+    <div class="sec-b">
+      <div id="fEstado" class="drive">Cargando…</div>
+      <div class="prev" id="fPrevBox" hidden style="margin-top:12px"><img id="fPrev" alt="Check list a firmar"></div>
+      <div id="fFirmaBox" hidden style="margin-top:14px">
+        <label class="f">Tu firma de supervisor</label>
+        <div class="sig-box" style="margin-top:6px"><div class="sig-img" id="fSig"></div>
+          <div class="row" style="margin-top:6px"><button class="link" id="fPad">Dibujar mi firma</button></div></div>
+        <button class="btn wide" id="fBtn" style="margin-top:14px">Firmar como supervisor</button>
+      </div>
+      <div class="row" id="fDlRow" hidden style="margin-top:12px"><button class="btn ghost wide" id="fDl">Guardar PDF firmado</button></div>
+      <button class="btn ghost wide" id="fSalir" style="margin-top:12px">Ir a mis check list</button>
+    </div>
+  </section>
+</div>
+
 <div class="wrap" id="vApp" hidden>
   <div class="inst" id="instBox" hidden>
     <div><b>Instala la app</b><span>Ábrela directo desde la pantalla de inicio, sin navegador.</span></div>
@@ -381,7 +402,8 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
 
   <section class="sec">
     <div class="sec-h"><h2>Observaciones</h2></div>
-    <div class="sec-b"><label class="f">Observaciones generales<textarea id="obs" rows="3" placeholder="Opcional"></textarea></label></div>
+    <div class="sec-b"><label class="f">Observaciones generales<textarea id="obs" rows="3" placeholder="Opcional"></textarea></label>
+      <label class="chk" id="autoWrap" hidden><input type="checkbox" id="autoFirma"><span><b>Soy el supervisor</b>: firmar también como supervisor</span></label></div>
   </section>
 </div>
 
@@ -412,6 +434,7 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
     <div class="verdict" id="verdict"></div>
     <div class="prev"><img id="prevImg" alt="Vista previa del check list"></div>
     <div class="drive" id="driveSt" role="status"></div>
+    <div class="row" id="sendSupRow" hidden><button class="btn wide" id="sendSup">Enviar a supervisor</button></div>
     <div class="row" id="driveRetry" hidden><button class="btn" id="retryBtn">Reintentar guardado</button></div>
     <div class="row">
       <button class="btn ghost" id="dlPdf">Guardar PDF</button>
@@ -614,8 +637,14 @@ function normRut(r){return String(r||"").toUpperCase().replace(/[^0-9K]/g,"");}
 function fmtRut(r){const n=normRut(r);if(n.length<2)return n;const c=n.slice(0,-1),dv=n.slice(-1);return c.replace(/\B(?=(\d{3})+(?!\d))/g,".")+"-"+dv;}
 function rutValido(r){const n=normRut(r);if(n.length<8)return false;const c=n.slice(0,-1),dv=n.slice(-1);if(!/^\d+$/.test(c))return false;
   let s=0,m=2;for(let i=c.length-1;i>=0;i--){s+=+c[i]*m;m=m===7?2:m+1;}const k=11-s%11,e=k===11?"0":k===10?"K":String(k);return e===dv;}
-function showApp(){$("vLogin").hidden=true;$("vApp").hidden=false;$("bar").hidden=false;renderAll();refreshEquipos();}
-function showLogin(){$("vLogin").hidden=false;$("vApp").hidden=true;$("bar").hidden=true;$("codIn").value="";setTimeout(()=>$(S.lastRut?"codIn":"rutIn").focus(),100);if(S.lastRut)$("rutIn").value=S.lastRut;}
+function showApp(){
+  $("vLogin").hidden=true;
+  // Refresca el rol (supervisor) sin pedir nada al usuario
+  run("login").then(r=>{if(S.user){S.user.supervisor=!!r.supervisor;save();renderAuto();}}).catch(()=>{});
+  const cod=sessionStorage.getItem("firmar");
+  if(cod){showFirma(cod);return;}
+  $("vFirma").hidden=true;$("vApp").hidden=false;$("bar").hidden=false;renderAll();refreshEquipos();}
+function showLogin(){$("vLogin").hidden=false;$("vApp").hidden=true;$("vFirma").hidden=true;$("bar").hidden=true;$("codIn").value="";setTimeout(()=>$(S.lastRut?"codIn":"rutIn").focus(),100);if(S.lastRut)$("rutIn").value=S.lastRut;}
 $("rutIn").addEventListener("blur",e=>{if(normRut(e.target.value))e.target.value=fmtRut(e.target.value);});
 $("codIn").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,4);});
 $("codBtn").addEventListener("click",doLogin);
@@ -629,7 +658,7 @@ async function doLogin(){
   try{
     S.user={rut:rut,pin:pin};
     const r=await run("login");
-    S.user={rut:rut,pin:pin,nombre:r.nombre};S.lastRut=rut;S.pf.rut=fmtRut(r.rut||rut);
+    S.user={rut:rut,pin:pin,nombre:r.nombre,supervisor:!!r.supervisor};S.lastRut=rut;S.pf.rut=fmtRut(r.rut||rut);
     save();showApp();
     if(r.cambiarPin)abrirPin(true);
     else if(!S.pf.firma){openPerfil(true);toast("Completa tus datos y tu firma una sola vez");}
@@ -680,7 +709,11 @@ function logout(expirado){S.user=null;S.draft=null;save();D=nuevoDraft();$("mPin
 $("btnSalir").addEventListener("click",()=>{if(confirm("¿Cerrar sesión en este teléfono?"))logout(false);});
 
 /* ================= Equipos ================= */
-function eqActual(){return S.equipos.find(e=>e.id===D.eqId)||null;}
+/* Contexto de impresión: normalmente el usuario del celular; al firmar como supervisor, los datos guardados del operador. */
+let CTX=null,SUP=null,GEN=null;
+const OPU=()=>CTX?CTX.op:S.user, OPF=()=>CTX?CTX.pf:S.pf;
+const genTxt=()=>{const g=GEN||{fecha:todayISO(),hora:nowHM()};return fmtD(g.fecha)+" a las "+g.hora;};
+function eqActual(){if(CTX)return CTX.eq;return S.equipos.find(e=>e.id===D.eqId)||null;}
 async function refreshEquipos(){
   try{S.equipos=await run("getEquipos");save();
     if(!eqActual()){D.eqId=(S.equipos.find(e=>e.id===S.eqId)||S.equipos[0]||{}).id||"";saveDraft();}
@@ -734,8 +767,8 @@ function renderEq(){
 }
 
 /* ================= Perfil ================= */
-function pfEstados(ref){
-  return [venc("Lic. municipal",S.pf.licMun,ref),venc("Lic. interna",S.pf.licInt,ref)].filter(Boolean);
+function pfEstados(ref,pf){pf=pf||OPF();
+  return [venc("Lic. municipal",pf.licMun,ref),venc("Lic. interna",pf.licInt,ref)].filter(Boolean);
 }
 function renderPerfil(){
   $("hSub").textContent="MITT · "+(S.user&&S.user.nombre||"");
@@ -846,6 +879,8 @@ function renderProg(){
   $("meter").style.width=(tot?(nf+nc)/tot*100:0)+"%";
 }
 $("obs").addEventListener("input",e=>{D.obs=e.target.value;saveDraft();});
+$("autoFirma").addEventListener("change",e=>{D.autofirma=e.target.checked;saveDraft();});
+function renderAuto(){const sup=!!(S.user&&S.user.supervisor);$("autoWrap").hidden=!sup;$("autoFirma").checked=sup&&!!D.autofirma;}
 
 /* ================= Resultado ================= */
 function verdict(){
@@ -892,7 +927,7 @@ function obsLineas(){
   if(D.obs.trim())l.push(D.obs.trim());return l;
 }
 function buildPg1(v){
-  const eq=eqActual(),T=TIPOS[eq.tipo],u=S.user,pf=S.pf,s=lecEstado();
+  const eq=eqActual(),T=TIPOS[eq.tipo],u=OPU(),pf=OPF(),s=lecEstado();
   const alertD=iso=>iso&&daysBetween(D.fecha,iso)<0?"v alert":"v";
   const filas=G=>`<tr><td class="g" colspan="4">${esc(G.g)}</td></tr>`+G.items.map(it=>`<tr class="${D.ans[it.n]==="M"?"ism":""}"><td>${it.n}. ${esc(it.t)}</td>
      <td class="c">${D.ans[it.n]==="B"?MK.B:""}</td><td class="c">${D.ans[it.n]==="M"?MK.M:""}</td><td class="c">${D.ans[it.n]==="NA"?MK.NA:""}</td></tr>`).join("");
@@ -921,12 +956,12 @@ function buildPg1(v){
   <div class="s-obs"><div class="t">Observaciones</div><div class="b">${ob.length?esc(ob.join("\n")):"Sin observaciones."}</div></div>
   <div class="s-sig">
     <div class="box"><div class="img">${pf.firma?`<img src="${pf.firma}">`:""}</div><div class="nm">${esc(u.nombre)}</div><div class="rl">Nombre y firma operador</div></div>
-    <div class="box"><div class="img"></div><div class="nm"></div><div class="rl">Nombre y firma supervisor</div></div>
+    <div class="box"><div class="img">${SUP&&SUP.firma?`<img src="${SUP.firma}">`:""}</div><div class="nm">${SUP?esc(SUP.nombre):""}</div><div class="rl">Nombre y firma supervisor</div></div>
   </div>
-  <div class="s-foot"><span>${esc(T.meta[2])} · ${esc(eq.id)}</span><span>MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl</span><span>Generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 1 de ${usaFat()?2:1}</span></div>`;
+  <div class="s-foot"><span>${esc(T.meta[2])} · ${esc(eq.id)}</span><span>MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl</span><span>Generado el ${genTxt()} · Página 1 de ${usaFat()?2:1}</span></div>`;
 }
 function buildPg2(checklistHecho){
-  const eq=eqActual(),u=S.user,pf=S.pf;
+  const eq=eqActual(),u=OPU(),pf=OPF();
   // mismo formato que B/M del check list: ✓ verde en la respuesta segura, ✗ roja en la que bloquea
   const mk=(a,v,bloquea)=>a!==v?"":(bloquea===v?MK.M:MK.B);
   const fila=(n,txt,a,bloquea)=>`<tr class="${a&&a===bloquea?"ism":""}"><td class="n">${n}</td><td>${esc(txt)}</td>
@@ -951,9 +986,9 @@ function buildPg2(checklistHecho){
   <div class="f-decl">
     <div>YO <b>${esc(u.nombre)}</b>, RUT: <b>${esc(pf.rut)}</b>, doy fe de lo declarado en este documento.
       <div class="img">${pf.firma?`<img src="${pf.firma}">`:""}</div><div style="text-align:center;font-size:11px;color:#55585d">Firma</div></div>
-    <div>Nombre y firma (Supervisor)<div class="img" style="height:92px"></div></div>
+    <div>Nombre y firma (Supervisor)${SUP?` <b>${esc(SUP.nombre)}</b>`:""}<div class="img" style="height:92px">${SUP&&SUP.firma?`<img src="${SUP.firma}">`:""}</div></div>
   </div>
-  <div class="s-foot"><span>Fatiga y somnolencia · ${esc(eq.id)}</span><span>MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl</span><span>Generado el ${fmtD(todayISO())} a las ${nowHM()} · Página 2 de 2</span></div>`;
+  <div class="s-foot"><span>Fatiga y somnolencia · ${esc(eq.id)}</span><span>MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl</span><span>Generado el ${genTxt()} · Página 2 de 2</span></div>`;
 }
 
 /* ================= Generar ================= */
@@ -967,26 +1002,31 @@ async function generate(){
   if(!window.html2canvas||!window.jspdf){toast("No se cargaron las herramientas de exportación. Revisa la conexión y recarga.");return;}
   const b=$("genBtn");b.disabled=true;b.textContent="Generando…";
   try{
-    const v=verdict(),bloq=fatBloqueos().length>0;
-    if(!bloq)buildPg1(v);
-    const uf=usaFat();if(uf)buildPg2(!bloq);
-    try{await document.fonts.ready;}catch(e){}
-    const pages=bloq?[$("pg2")]:uf?[$("pg1"),$("pg2")]:[$("pg1")];
-    await Promise.all(pages.flatMap(p=>[...p.querySelectorAll("img")]).map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
-    const canv=[];for(const p of pages)canv.push(await snap(p));
-    const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
-    canv.forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",0.85),"JPEG",0,0,210,297);});
-    // JPG: páginas una debajo de otra
-    const W=canv[0].width,H=canv.reduce((s,c)=>s+c.height,0),j=document.createElement("canvas");j.width=W;j.height=H;
-    const jc=j.getContext("2d");jc.fillStyle="#fff";jc.fillRect(0,0,W,H);let y=0;canv.forEach(c=>{jc.drawImage(c,0,y);y+=c.height;});
-    const jpgURL=j.toDataURL("image/jpeg",0.85);
-    const pdfURI=pdf.output("datauristring");
-    const nombre=fileBase();out={nombre:nombre,pdfBlob:pdf.output("blob"),jpgURL:jpgURL,payload:buildPayload(v,pdfURI.split(",")[1],nombre)};
-    $("prevImg").src=jpgURL;$("verdict").className="verdict "+v.cls;$("verdict").textContent=v.txt;
+    GEN={fecha:todayISO(),hora:nowHM()};
+    SUP=D.autofirma&&S.user.supervisor?{nombre:S.user.nombre,firma:S.pf.firma}:null;
+    const doc=await armarDocumento(),v=doc.v;
+    const nombre=fileBase();out={nombre:nombre,pdfBlob:doc.pdfBlob,jpgURL:doc.jpgURL,payload:buildPayload(v,doc.pdfB64,nombre)};
+    $("prevImg").src=doc.jpgURL;$("verdict").className="verdict "+v.cls;$("verdict").textContent=v.txt;
     $("mPrev").classList.add("open");
     upload();
   }catch(e){console.error(e);toast("No se pudo generar el documento. Intenta de nuevo.");}
-  finally{b.disabled=false;b.textContent="Generar";}
+  finally{b.disabled=false;b.textContent="Generar";SUP=null;}
+}
+/* Arma las hojas y produce PDF + JPG con el contexto actual (D, CTX, SUP, GEN). */
+async function armarDocumento(){
+  const v=verdict(),bloq=fatBloqueos().length>0;
+  if(!bloq)buildPg1(v);
+  const uf=usaFat();if(uf)buildPg2(!bloq);
+  try{await document.fonts.ready;}catch(e){}
+  const pages=bloq?[$("pg2")]:uf?[$("pg1"),$("pg2")]:[$("pg1")];
+  await Promise.all(pages.flatMap(p=>[...p.querySelectorAll("img")]).map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
+  const canv=[];for(const p of pages)canv.push(await snap(p));
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  canv.forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",0.85),"JPEG",0,0,210,297);});
+  // JPG: páginas una debajo de otra
+  const W=canv[0].width,H=canv.reduce((s,c)=>s+c.height,0),j=document.createElement("canvas");j.width=W;j.height=H;
+  const jc=j.getContext("2d");jc.fillStyle="#fff";jc.fillRect(0,0,W,H);let y=0;canv.forEach(c=>{jc.drawImage(c,0,y);y+=c.height;});
+  return {v:v,jpgURL:j.toDataURL("image/jpeg",0.85),pdfBlob:pdf.output("blob"),pdfB64:pdf.output("datauristring").split(",")[1]};
 }
 function buildPayload(v,pdfB64,nombre){
   const eq=eqActual(),T=TIPOS[eq.tipo],s=lecEstado(),bloq=fatBloqueos().length>0;
@@ -997,15 +1037,27 @@ function buildPayload(v,pdfB64,nombre){
     itemsM:m.map(it=>it.n+". "+it.t).join(" | "),observaciones:obsLineas().join(" | "),
     respFatiga:!usaFat()?"Integrada en ítem 1 del check list":FATIGA.map(q=>q.id+":"+(D.fat[q.id]||"")).join(" ")+" 10:"+(bloq?"NO":"SI"),
     respChecklist:bloq?"":T.grupos.flatMap(G=>G.items).map(it=>it.n+":"+(D.ans[it.n]==="NA"?"N/A":D.ans[it.n]||"")).join(" "),
-    pdfBase64:pdfB64,nombreBase:nombre};
+    pdfBase64:pdfB64,nombreBase:nombre,autofirma:!!SUP,
+    datos:SUP?null:{D:JSON.parse(JSON.stringify(D)),eq:JSON.parse(JSON.stringify(eq)),op:{nombre:S.user.nombre},
+      pf:{rut:S.pf.rut,licMun:S.pf.licMun,licInt:S.pf.licInt,licClase:S.pf.licClase,firma:S.pf.firma},gen:GEN}};
 }
 async function upload(){
   const st=$("driveSt");$("driveRetry").hidden=true;st.className="drive";st.textContent="Guardando en Drive…";
   try{const r=await run("guardar",out.payload);
-    st.className="drive ok";st.textContent="Guardado en Drive: "+r.carpeta;D.saved=true;saveDraft();refreshEquipos();
+    st.className="drive ok";st.textContent="Guardado en Drive: "+r.carpeta+(out.payload.autofirma?" · firmado también como supervisor":"");
+    D.saved=true;saveDraft();refreshEquipos();
+    out.codigo=r.codigo||"";$("sendSupRow").hidden=!out.codigo;
   }catch(e){st.className="drive bad";st.textContent="No se pudo guardar en Drive"+(/no encontrado|desconocido/.test(e.message)?" ("+e.message+")":". Revisa la señal y reintenta.");$("driveRetry").hidden=false;}
 }
 $("genBtn").addEventListener("click",generate);
+$("sendSup").addEventListener("click",async()=>{
+  if(!out||!out.codigo)return;
+  const p=out.payload,eq=S.equipos.find(e=>e.id===p.equipoId)||{},T=TIPOS[p.tipo];
+  const url=location.origin+location.pathname+"?firmar="+out.codigo;
+  const txt="Check list "+T.nombre+" "+(eq.patente||p.equipoId)+" del "+fmtD(p.fecha)+" "+p.hora+" ("+p.resultado.split(" — ")[0]+"), de "+S.user.nombre+". Para firmar como supervisor:";
+  try{if(navigator.share){await navigator.share({title:"Firma de check list",text:txt,url:url});return;}}catch(e){if(e.name==="AbortError")return;}
+  window.open("https://wa.me/?text="+encodeURIComponent(txt+" "+url),"_blank");
+});
 $("retryBtn").addEventListener("click",()=>out&&upload());
 $("prevBack").addEventListener("click",()=>$("mPrev").classList.remove("open"));
 $("newChk").addEventListener("click",()=>{
@@ -1084,12 +1136,61 @@ $("neSave").addEventListener("click",async()=>{
   finally{b.disabled=false;b.textContent="Agregar";}
 });
 
+/* ================= Firma del supervisor (link "Enviar a supervisor") ================= */
+(function(){const c=new URLSearchParams(location.search).get("firmar");if(c){sessionStorage.setItem("firmar",c);
+  if(!S.user)setTimeout(()=>toast("Ingresa con tu RUT y PIN de supervisor para firmar"),400);}})();
+let fDoc=null;
+function fEstado(txt,cls){const e=$("fEstado");e.className="drive"+(cls?" "+cls:"");e.textContent=txt;}
+function renderFSig(){$("fSig").innerHTML=S.pf.firma?`<img src="${S.pf.firma}" alt="Firma">`:"<em>Sin firma: tócala para dibujarla</em>";
+  $("fPad").textContent=S.pf.firma?"Cambiar mi firma":"Dibujar mi firma";}
+async function conDatos(datos,fn){ // genera el documento con los datos del operador sin tocar el borrador propio
+  const Dprev=D;CTX=datos;D=datos.D;GEN=datos.gen;
+  try{return await fn();}finally{D=Dprev;CTX=null;GEN=null;SUP=null;}
+}
+async function showFirma(cod){
+  $("vApp").hidden=true;$("bar").hidden=true;$("vFirma").hidden=false;window.scrollTo(0,0);
+  $("fPrevBox").hidden=true;$("fFirmaBox").hidden=true;$("fDlRow").hidden=true;fDoc=null;
+  $("fSub").textContent="MITT · "+(S.user&&S.user.nombre||"");fEstado("Cargando check list…");
+  try{
+    const r=await run("verParaFirmar",cod);
+    if(/firmado/i.test(r.estado)){fEstado("Este check list ya está firmado por "+r.supervisor+(r.firmadoEl?" el "+r.firmadoEl:"")+".","ok");sessionStorage.removeItem("firmar");return;}
+    if(!window.html2canvas||!window.jspdf){fEstado("No se cargaron las herramientas para generar el PDF. Revisa la conexión y recarga.","bad");return;}
+    const d=r.datos,T=TIPOS[d.eq.tipo];
+    $("fTit").textContent="Check list "+T.nombre.toLowerCase()+" · "+(d.eq.patente||d.eq.id);
+    const doc=await conDatos(d,()=>armarDocumento());
+    $("fPrev").src=doc.jpgURL;$("fPrevBox").hidden=false;
+    const v=doc.v;
+    if(!r.esSupervisor){fEstado("Operador: "+d.op.nombre+" · "+fmtD(d.D.fecha)+" "+d.D.hora+". Tu usuario no tiene Rol Supervisor: no puedes firmar. Pide que lo habiliten en el Sheet.","bad");return;}
+    fEstado("Operador: "+d.op.nombre+" · "+fmtD(d.D.fecha)+" "+d.D.hora+" · Resultado: "+v.corto,v.cls==="bad"?"bad":v.cls==="ok"?"ok":"");
+    fDoc={cod:cod,datos:d};renderFSig();$("fFirmaBox").hidden=false;
+  }catch(e){fEstado(e.message==="Failed to fetch"?"Sin conexión. Revisa la señal y vuelve a abrir el link.":e.message,"bad");}
+}
+$("fPad").addEventListener("click",()=>$("btnFirmar").click());
+$("fSig").addEventListener("click",()=>$("btnFirmar").click());
+$("padSave").addEventListener("click",()=>{if(!$("vFirma").hidden)renderFSig();});
+$("fBtn").addEventListener("click",async()=>{
+  if(!fDoc)return;if(!S.pf.firma){toast("Dibuja tu firma primero");$("btnFirmar").click();return;}
+  const b=$("fBtn");b.disabled=true;b.textContent="Firmando…";
+  try{
+    const doc=await conDatos(fDoc.datos,()=>{SUP={nombre:S.user.nombre,firma:S.pf.firma};return armarDocumento();});
+    await run("firmar",fDoc.cod,doc.pdfB64);
+    const eq=fDoc.datos.eq,porPat=eq.tipo==="camioneta"||eq.tipo==="camion_pluma";
+    fDoc.pdfBlob=doc.pdfBlob;fDoc.nombre=("CheckList_"+((porPat&&eq.patente)||eq.id)+"_"+fDoc.datos.D.fecha+"_"+fDoc.datos.D.hora.replace(":","")).replace(/[^\w\-]/g,"");
+    $("fPrev").src=doc.jpgURL;$("fFirmaBox").hidden=true;$("fDlRow").hidden=false;
+    fEstado("Firmado. El PDF en Drive quedó con la firma del operador y la tuya.","ok");
+    sessionStorage.removeItem("firmar");history.replaceState(null,"",location.pathname);
+  }catch(e){toast(e.message==="Failed to fetch"?"Sin conexión. Intenta de nuevo.":e.message);}
+  finally{b.disabled=false;b.textContent="Firmar como supervisor";}
+});
+$("fDl").addEventListener("click",()=>{if(!fDoc||!fDoc.pdfBlob)return;const u=URL.createObjectURL(fDoc.pdfBlob);descargar(u,fDoc.nombre+".pdf");setTimeout(()=>URL.revokeObjectURL(u),4000);});
+$("fSalir").addEventListener("click",()=>{sessionStorage.removeItem("firmar");history.replaceState(null,"",location.pathname);fDoc=null;showApp();});
+
 /* ================= Render general ================= */
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),3000);}
 function renderAll(){
   renderEqSel();renderEq();renderPerfil();renderFat();renderZona();
   $("fecha").value=D.fecha;$("hora").value=D.hora;$("lec").value=D.lec;$("motLec").value=D.motLec||"";$("obs").value=D.obs||"";
-  renderLec();renderQ();renderProg();
+  renderLec();renderQ();renderProg();renderAuto();
 }
 $("lgLogin").src=LOGO_MITT;$("lgBar").src=LOGO_MITT;$("lgLoginN").src=LOGO_MITT_NEG;$("lgBarN").src=LOGO_MITT_NEG;
 /* ================= Instalar como app ================= */
@@ -1127,7 +1228,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-13a";
+const APP_VER="2026-12-13b";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
