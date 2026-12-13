@@ -1,6 +1,6 @@
 ---
 name: publicar-app-mitt
-description: Publicar cambios de una app web de MITT alojada en apps.mitt.cl (cPanel por FTP con GitHub Actions) y su backend en Google Apps Script. Usar siempre que Diego pida aplicar, publicar o subir un cambio a la app de check list u otra app en apps.mitt.cl, o cuando diga que no ve un cambio en el celular.
+description: Publicar cambios de apps MITT en apps.mitt.cl (FTP vía GitHub Actions) y su Apps Script. Usar al aplicar o subir un cambio, o si el celular no muestra la versión nueva.
 ---
 
 # Publicar app MITT (apps.mitt.cl)

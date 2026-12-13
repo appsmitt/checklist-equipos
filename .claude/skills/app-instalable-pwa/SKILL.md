@@ -1,6 +1,6 @@
 ---
 name: app-instalable-pwa
-description: Convertir una app web (HTML en hosting propio, p. ej. apps.mitt.cl o sitio del Museo) en una app instalable en el celular con botón INSTALAR, sin que quede pegada en versiones viejas. Usar cuando Diego pida "que se pueda instalar como app", un botón instalar, cambiar el ícono de la app, o cuando el celular siga mostrando una versión antigua.
+description: Hacer instalable una app web en el celular (botón INSTALAR, ícono, recarga por versión, sin caché vieja). Usar al pedir instalar como app o cambiar el ícono.
 ---
 
 # App web instalable (PWA) sin versiones viejas
