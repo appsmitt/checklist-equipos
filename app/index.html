@@ -239,6 +239,14 @@ label.f input:focus,label.f textarea:focus,label.f select:focus{outline-color:#F
 .pasos{margin:0;padding-left:20px;font-size:15px;line-height:1.6}
 .chk{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:12px;border:1.5px solid var(--line);background:var(--surface-2);font-size:15px;cursor:pointer}
 .chk input{width:24px;height:24px;flex:none;margin:0;accent-color:#FA8600}
+.chk.sup{margin:0 0 14px;padding:16px;border:2px solid #FA8600;border-left-width:6px;background:var(--surface);align-items:center}
+.chk.sup input{width:30px;height:30px}
+.chk.sup b{display:block;font-size:16px;letter-spacing:.8px;color:var(--ink)}
+.chk.sup span{font-size:14px;color:var(--ink-2)}
+.chk.sup:has(input:checked){background:#FFF1E0}
+html.dark .chk.sup:has(input:checked){background:#4A2606}
+/* Teclado abierto: ocultar la barra inferior para que no tape el campo */
+body.kb .bar{display:none}
 .lg-neg,.mbar img.lg-neg,.login img.lg-neg{display:none}
 .mbar-in span{flex:1;text-align:right}
 .tema-btn{flex:none;width:44px;height:44px;border:1.5px solid #CFCFCF;border-radius:2px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#54565A}
@@ -399,11 +407,11 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
       </div>
     </section>
   </div>
+  <label class="chk sup" id="autoWrap" hidden><input type="checkbox" id="autoFirma"><span><b>SOY EL SUPERVISOR</b>Firmar también como supervisor (tu firma va en ambos lados del PDF).</span></label>
 
   <section class="sec">
     <div class="sec-h"><h2>Observaciones</h2></div>
-    <div class="sec-b"><label class="f">Observaciones generales<textarea id="obs" rows="3" placeholder="Opcional"></textarea></label>
-      <label class="chk" id="autoWrap" hidden><input type="checkbox" id="autoFirma"><span><b>Soy el supervisor</b>: firmar también como supervisor</span></label></div>
+    <div class="sec-b"><label class="f">Observaciones generales<textarea id="obs" rows="3" placeholder="Opcional"></textarea></label></div>
   </section>
 </div>
 
@@ -982,7 +990,7 @@ function buildPg2(checklistHecho){
   </table>
   <table class="f-q"><tr class="hdr"><td colspan="4">Cuestionario de alerta temprana de fatiga y somnolencia</td></tr><tr><th>N°</th><th style="text-align:left">Pregunta</th><th>SÍ</th><th>NO</th></tr>${rows}</table>
   <div class="s-res ${bl.length?"bad":"ok"}"><span>${bl.length?"NO APTO — no debe operar ni conducir (pregunta "+bl.map(x=>x.id).join(", ")+")":"APTO — sin alertas de fatiga y somnolencia"}</span></div>
-  <div class="s-obs"><div class="t">Observaciones</div><div class="b">${esc(D.obs.trim()||"Sin observaciones.")}</div></div>
+  ${checklistHecho?"":`<div class="s-obs"><div class="t">Observaciones</div><div class="b">${esc(D.obs.trim()||"Sin observaciones.")}</div></div>`}
   <div class="f-decl">
     <div>YO <b>${esc(u.nombre)}</b>, RUT: <b>${esc(pf.rut)}</b>, doy fe de lo declarado en este documento.
       <div class="img">${pf.firma?`<img src="${pf.firma}">`:""}</div><div style="text-align:center;font-size:11px;color:#55585d">Firma</div></div>
@@ -1136,6 +1144,16 @@ $("neSave").addEventListener("click",async()=>{
   finally{b.disabled=false;b.textContent="Agregar";}
 });
 
+/* ================= Teclado del celular: mantener el campo a la vista ================= */
+(function(){
+  const esCampo=el=>el&&(el.tagName==="TEXTAREA"||(el.tagName==="INPUT"&&!/^(checkbox|radio|button|submit)$/.test(el.type)));
+  const mostrar=el=>{if(esCampo(el))el.scrollIntoView({block:"center",behavior:"smooth"});};
+  document.addEventListener("focusin",e=>{if(!esCampo(e.target))return;document.body.classList.add("kb");
+    setTimeout(()=>mostrar(e.target),350);setTimeout(()=>mostrar(e.target),700);});
+  document.addEventListener("focusout",()=>setTimeout(()=>{if(!esCampo(document.activeElement))document.body.classList.remove("kb");},100));
+  if(window.visualViewport)visualViewport.addEventListener("resize",()=>{if(esCampo(document.activeElement))mostrar(document.activeElement);});
+})();
+
 /* ================= Firma del supervisor (link "Enviar a supervisor") ================= */
 (function(){const c=new URLSearchParams(location.search).get("firmar");if(c){sessionStorage.setItem("firmar",c);
   if(!S.user)setTimeout(()=>toast("Ingresa con tu RUT y PIN de supervisor para firmar"),400);}})();
@@ -1228,7 +1246,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-13b";
+const APP_VER="2026-12-14a";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
