@@ -347,6 +347,7 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
       <label class="f">Equipo a operar<select id="eqSel"></select></label>
       <div class="row" style="justify-content:space-between;margin-top:4px"><button class="link" id="btnFechas">Actualizar fechas</button><button class="link" id="btnNuevoEq">+ Agregar equipo</button></div>
       <div id="eqCard" style="margin-top:12px"></div>
+      <button class="link" id="btnCorregir" style="margin-top:6px">Corregir una lectura mal anotada</button>
     </div>
   </section>
 
@@ -472,6 +473,20 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
     <div class="row">
       <button class="btn ghost" id="fcCancel">Cancelar</button>
       <button class="btn" id="fcSave">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mCorr" role="dialog" aria-modal="true" aria-labelledby="mCorrT">
+  <div class="sheet-m">
+    <h3 id="mCorrT">Corregir lectura</h3>
+    <label class="f">Lectura mal anotada<select id="crSel"></select></label>
+    <label class="f"><span id="crLbl">Lectura correcta</span><input id="crVal" inputmode="decimal" autocomplete="off"></label>
+    <label class="f">Motivo<input id="crMot" placeholder="Ej: se anotó un número de más" autocomplete="off"></label>
+    <div id="crErr"></div>
+    <div class="row">
+      <button class="btn ghost" id="crCancel">Cancelar</button>
+      <button class="btn" id="crSave">Corregir</button>
     </div>
   </div>
 </div>
@@ -1113,6 +1128,37 @@ $("fcSave").addEventListener("click",async()=>{
   finally{b.disabled=false;b.textContent="Guardar";}
 });
 
+/* ================= Corregir lectura =================
+   Supervisor: cualquiera de las últimas 15. Operador: las suyas de hoy o ayer. Lo valida el servidor. */
+let crLista=[];
+$("btnCorregir").addEventListener("click",async()=>{
+  const eq=eqActual();if(!eq){toast("Elige un equipo");return;}
+  const b=$("btnCorregir"),t=b.textContent;b.disabled=true;b.textContent="Buscando lecturas…";
+  try{
+    crLista=(await run("lecturasEquipo",eq.id)).filter(r=>r.puede);
+    if(!crLista.length){toast("No hay lecturas que puedas corregir. Pídelo a un supervisor.");return;}
+    $("crSel").innerHTML=crLista.map((r,i)=>`<option value="${i}">${esc(fmtD(r.fecha)+" "+r.hora+" · "+fmtLec(r.valor,eq.medidor)+" "+uLbl(eq.medidor)+" · "+r.operador)}</option>`).join("");
+    $("crLbl").textContent="Lectura correcta ("+(eq.medidor==="km"?"km":"horas, con 1 decimal")+")";
+    $("crVal").value="";$("crMot").value="";errBox("crErr","");$("mCorr").classList.add("open");
+  }catch(e){toast(/fetch/i.test(e.message)?"Sin conexión. Intenta de nuevo.":e.message==="funcion"?"Esta opción aún no está disponible.":e.message);}
+  finally{b.disabled=false;b.textContent=t;}
+});
+$("crCancel").addEventListener("click",()=>$("mCorr").classList.remove("open"));
+$("crSave").addEventListener("click",async()=>{
+  const eq=eqActual(),r=crLista[$("crSel").value],n=parseLec($("crVal").value,eq.medidor),mot=$("crMot").value.trim();
+  if(n==null){errBox("crErr","Ingresa la lectura correcta.");return;}
+  if(mot.length<3){errBox("crErr","Indica el motivo.");return;}
+  const u=" "+uLbl(eq.medidor);
+  if(!confirm(etiquetaEq(eq)+", "+fmtD(r.fecha)+" "+r.hora+": "+fmtLec(r.valor,eq.medidor)+u+" → "+fmtLec(n,eq.medidor)+u+". ¿Confirmar?"))return;
+  const b=$("crSave");b.disabled=true;b.textContent="Guardando…";errBox("crErr","");
+  try{
+    const x=await run("corregirLectura",{equipoId:eq.id,clave:r.clave,valor:n,motivo:mot});
+    $("mCorr").classList.remove("open");
+    toast(x.firmado?"Lectura corregida. El PDF ya firmado no cambia.":"Lectura corregida");await refreshEquipos();
+  }catch(e){errBox("crErr",/fetch/i.test(e.message)?"Sin conexión. Intenta de nuevo.":e.message);}
+  finally{b.disabled=false;b.textContent="Corregir";}
+});
+
 /* ================= Agregar equipo ================= */
 $("neTipo").innerHTML=Object.keys(TIPOS).map(k=>`<option value="${k}">${TIPOS[k].nombre}</option>`).join("");
 const medPorTipo=k=>k==="camioneta"||k==="camion_pluma"?"km":"horas";
@@ -1246,7 +1292,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-14a";
+const APP_VER="2026-12-22a";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

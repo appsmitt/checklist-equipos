@@ -45,7 +45,7 @@ const MESES = ['01 Enero','02 Febrero','03 Marzo','04 Abril','05 Mayo','06 Junio
                '07 Julio','08 Agosto','09 Septiembre','10 Octubre','11 Noviembre','12 Diciembre'];
 
 const FUNCIONES = { login: login, cambiarPin: cambiarPin, getEquipos: getEquipos, guardar: guardar, actualizarEquipo: actualizarEquipo, agregarEquipo: agregarEquipo,
-  verParaFirmar: verParaFirmar, firmar: firmar };
+  verParaFirmar: verParaFirmar, firmar: firmar, lecturasEquipo: lecturasEquipo, corregirLectura: corregirLectura };
 
 /* ================= entrada HTTP ================= */
 
@@ -422,6 +422,109 @@ function agregarEquipo(usuario, p) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ================= corregir una lectura mal anotada ================= */
+
+const DIAS_CORREGIR_PROPIA = 1;   // el operador corrige lo suyo de hoy o ayer; un Supervisor, cualquiera de la lista
+
+/** Lecturas de un equipo, de la más antigua a la más nueva. Un check list guardado dos veces cuenta como una. */
+function registrosLectura_(equipoId) {
+  const res = [];
+  Object.keys(TIPOS).forEach(k => {
+    const h = ss_().getSheetByName(TIPOS[k].hoja);
+    if (!h || h.getLastRow() < 2) return;
+    const rango = h.getRange(2, 1, h.getLastRow() - 1, C_CODIGO), v = rango.getValues(), txt = rango.getDisplayValues();
+    v.forEach((f, i) => {
+      const valor = numero_(f[7]);
+      if (String(f[3]).trim() !== equipoId || valor == null) return;
+      const hm = String(txt[i][1]).match(/(\d{1,2}):(\d{2})/), hora = hm ? ('0' + hm[1]).slice(-2) + ':' + hm[2] : '', fecha = isoFecha_(f[0]);
+      const clave = [fecha, hora, normRut_(f[6]), valor].join('|');
+      const igual = res.filter(r => r.clave === clave)[0];
+      const fila = { hoja: h, fila: i + 2, estado: String(f[C_ESTADO - 1]), codigo: String(f[C_CODIGO - 1]) };
+      if (igual) { igual.filas.push(fila); return; }
+      res.push({ clave: clave, fecha: fecha, hora: hora, operador: String(f[5]).trim(), rutNorm: normRut_(f[6]), valor: valor,
+                 km: !/h/i.test(String(f[8])), alerta: String(f[13] || '').trim(), filas: [fila] });
+    });
+  });
+  return res.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+}
+
+function diasEntre_(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000); }
+
+function puedeCorregir_(usuario, r) {
+  const hoy = Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd');
+  return usuario.supervisor || (r.rutNorm === usuario.rutNorm && diasEntre_(r.fecha, hoy) <= DIAS_CORREGIR_PROPIA);
+}
+
+function fmtLectura_(n, km) {
+  const p = (km ? String(Math.round(n)) : n.toFixed(1)).split('.');
+  return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : '');
+}
+
+/** Últimas 15 lecturas del equipo, la más nueva primero. */
+function lecturasEquipo(usuario, equipoId) {
+  return registrosLectura_(String(equipoId || '').trim()).slice(-15).reverse().map(r => ({
+    clave: r.clave, fecha: r.fecha, hora: r.hora, operador: r.operador, valor: r.valor, puede: puedeCorregir_(usuario, r),
+    firmado: r.filas.some(f => /firmado/i.test(f.estado)) }));
+}
+
+/** Mismo criterio de la app: más de 800 km o 24 horas por día es un salto. */
+function alertaSalto_(previa, fecha, valor, km) {
+  if (!previa) return '';
+  const lim = (km ? 800 : 24) * Math.max(1, diasEntre_(previa.fecha, fecha)), dif = valor - previa.valor;
+  return dif > lim ? 'Aumento de ' + fmtLectura_(dif, km) + ' desde el último registro' : '';
+}
+
+/**
+ * Corrige una lectura mal anotada. Queda en "Historial equipos" y como nota en la celda.
+ * p = { equipoId, clave (la que entrega lecturasEquipo), valor, motivo }
+ */
+function corregirLectura(usuario, p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const equipoId = String(p.equipoId || '').trim(), motivo = String(p.motivo || '').trim();
+    const regs = registrosLectura_(equipoId), i = regs.findIndex(r => r.clave === p.clave);
+    if (i < 0) throw new Error('Esa lectura cambió. Cierra y vuelve a abrir la lista.');
+    const r = regs[i], previa = regs[i - 1], sig = regs[i + 1];
+    if (!puedeCorregir_(usuario, r)) throw new Error('Solo un supervisor puede corregir esta lectura.');
+    if (motivo.length < 3) throw new Error('Indica el motivo de la corrección.');
+    if (typeof p.valor !== 'number' || !isFinite(p.valor) || p.valor <= 0) throw new Error('La lectura no es válida.');
+    const valor = r.km ? Math.round(p.valor) : Math.round(p.valor * 10) / 10;
+    if (valor === r.valor) throw new Error('La lectura nueva es igual a la actual.');
+    const dato = x => fmtLectura_(x.valor, r.km) + ' del ' + x.fecha.split('-').reverse().join('-');
+    if (previa && valor < previa.valor) throw new Error('Es menor a la lectura anterior (' + dato(previa) + ').');
+    if (sig && valor > sig.valor) throw new Error('Es mayor a la lectura siguiente (' + dato(sig) + ').');
+
+    const alerta = alertaSalto_(previa, r.fecha, valor, r.km);
+    const nota = 'Corregida: ' + fmtLectura_(r.valor, r.km) + ' → ' + fmtLectura_(valor, r.km) + ' por ' + usuario.nombre + ' el ' +
+      Utilities.formatDate(new Date(), 'America/Santiago', 'dd-MM-yyyy HH:mm') + '. Motivo: ' + motivo;
+    r.filas.forEach(f => {
+      const celda = f.hoja.getRange(f.fila, 8), antes = celda.getNote();
+      celda.setValue(valor).setNote(antes ? antes + '\n' + nota : nota);
+      f.hoja.getRange(f.fila, 14).setValue(alerta).setBackground(alerta ? '#FFF2D4' : null);
+      if (/pendiente/i.test(f.estado) && f.codigo) corregirDatosFirma_(f.codigo, fmtLectura_(valor, r.km));
+    });
+    // La lectura siguiente pudo quedar con alerta solo por culpa del error que se acaba de corregir.
+    if (sig && /^(Lectura menor|Aumento de)/.test(sig.alerta) && !alertaSalto_({ fecha: r.fecha, valor: valor }, sig.fecha, sig.valor, r.km)) {
+      sig.filas.forEach(f => f.hoja.getRange(f.fila, 14).setValue('').setBackground(null));
+    }
+    hoja_('Historial equipos').appendRow([new Date(), usuario.nombre, equipoId,
+      'Lectura del ' + r.fecha.split('-').reverse().join('-') + ' ' + r.hora + ' (' + r.operador + ')', r.valor, valor, 'Motivo: ' + motivo]);
+    return { valor: valor, alerta: alerta, firmado: r.filas.some(f => /firmado/i.test(f.estado)) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Check list aún sin firmar: el PDF que se genera al firmar sale con la lectura corregida. */
+function corregirDatosFirma_(codigo, texto) {
+  const it = obtenerCarpeta_(raiz_(), '_datos firma').getFilesByName(codigo + '.json');
+  if (!it.hasNext()) return;
+  const archivo = it.next(), d = JSON.parse(archivo.getBlob().getDataAsString());
+  d.D.lec = texto; d.D.motLec = '';
+  archivo.setContent(JSON.stringify(d));
 }
 
 /* ================= utilidades ================= */
