@@ -61,6 +61,9 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
 - Documentos o licencias vencidos → NO APTO automático.
 - Lectura: km entero; horómetro con 1 decimal; acepta . o , y formatea es-CL. Menor que la anterior exige motivo;
   salto > 800 km/día o > 24 h/día genera alerta (se guarda igual y queda marcado en el Sheet).
+- Corregir lectura (botón bajo el equipo): Supervisor cualquiera de las últimas 15; operador solo las suyas de hoy o ayer. Motivo obligatorio;
+  debe calzar entre la lectura anterior y la siguiente. Queda en `Historial equipos` y como nota en la celda. Si el check list está
+  Pendiente de firma, el PDF firmado sale corregido; un PDF ya firmado no cambia. El Tracker toma la corrección en su próxima copia.
 - PDF: pág. 1 check list, pág. 2 Fatiga y Somnolencia.
 - Firma del supervisor: al guardar, el servidor crea un código secreto y guarda los datos del check list (incl. firma
   del operador) en Drive `_datos firma/<código>.json`. Botón "Enviar a supervisor" comparte el link `?firmar=<código>`
