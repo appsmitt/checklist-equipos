@@ -602,7 +602,7 @@ const TIPOS={
       {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica","Pértiga de 10 pies","Luces de gálibo / laterales","Estado estructura focos"]},
       {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (estacionamiento)","Freno motor / de escape","Neumáticos delanteros y traseros","Check points neumáticos","Neumático de repuesto","Pernos y tuercas de ruedas"]},
       {g:"Cabina",items:["Parabrisas y limpia parabrisas","Espejos retrovisores","Puertas y ventanas","Bocina","Cinturón de seguridad","Extintor","Botiquín","Cuñas y porta cuñas","Conos / triángulos"]},
-      {g:"Carga",items:["Carrocería / plataforma","Barandas y compuertas","Puntos de amarre","Eslingas, cintas y trinquetes","Lona / cubierta de carga","Sistema de enganche (si aplica)"]}]}
+      {g:"Carga",items:["Carrocería / plataforma","Puntos de amarre","Eslingas, cintas y trinquetes","Lona / cubierta de carga","Sistema de enganche (si aplica)"]}]}
 };
 // normaliza ítems a objetos y numera
 Object.values(TIPOS).forEach(T=>{let n=0;T.grupos.forEach(G=>{G.items=G.items.map(it=>{const o=typeof it==="string"?{t:it}:it;o.n=++n;if(T.todosCriticos)o.crit=true;return o;});});T.total=n;});
@@ -1306,7 +1306,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-23b";
+const APP_VER="2026-12-23c";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

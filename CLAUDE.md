@@ -73,7 +73,7 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
   con solo su firma. Casilla "Soy el supervisor" (solo Rol Supervisor): firma en ambos lados, queda Firmado de inmediato.
 - Códigos de formato: Camioneta CHL-VEH-MITT-SGI-01 (Versión 08-2025, Rev. N°04); Camión pluma CH-EM-MITT-SGI-001
   (Rev. 08-2020, Versión 00, lista reducida ~29 ítems); Fatiga Rev. 00. Grúa horquilla (24 ítems) y Retroexcavadora
-  (33 ítems agrupados) y Camión de transporte (35 ítems, km, propuesta propia) no tienen código oficial: pendiente que Prevención lo asigne.
+  (33 ítems agrupados) y Camión de transporte (34 ítems, km, propuesta propia) no tienen código oficial: pendiente que Prevención lo asigne.
 
 ## Pendientes
 - Cargar todos los equipos y usuarios en el Sheet.
