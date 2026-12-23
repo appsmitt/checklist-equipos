@@ -6,7 +6,7 @@
  *   Usuarios          Nombre | RUT | PIN | Activo   (usuario nuevo: PIN 1234; al entrar crea uno propio, que se guarda cifrado)
  *   Equipos           ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor | Venc. revisión técnica |
  *                     Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo
- *   Camioneta / Grúa horquilla / Retroexcavadora / Camión pluma / Camión de transporte   (un registro por check list)
+ *   Camioneta / Grúa horquilla / Retroexcavadora / Camión pluma / Camión de Transporte   (un registro por check list)
  *   Historial equipos (cambios de fechas hechos desde la app)
  *
  * Propiedades del script:  HOJA_ID, CARPETA_ID, SAL, CORREO_AVISO (a quién avisar de registros nuevos;
@@ -19,7 +19,7 @@ const TIPOS = {
   grua_horquilla:  { hoja: 'Grúa horquilla',  carpeta: 'Grúas horquilla' },
   retroexcavadora: { hoja: 'Retroexcavadora', carpeta: 'Retroexcavadoras' },
   camion_pluma:    { hoja: 'Camión pluma',    carpeta: 'Camiones pluma' },
-  camion_transporte: { hoja: 'Camión de transporte', carpeta: 'Camiones de transporte' }
+  camion_transporte: { hoja: 'Camión de Transporte', carpeta: 'Camiones de Transporte' }
 };
 
 const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo', 'Alta', 'Rol'];
@@ -399,7 +399,7 @@ function actualizarEquipo(usuario, p) {
  * p = { tipo, id, patente, marca, modelo, anio, faena, medidor:'km'|'horas', proxMant, revTec, permiso, soap }
  */
 function agregarEquipo(usuario, p) {
-  const nombresTipo = { camioneta: 'Camioneta', grua_horquilla: 'Grúa horquilla', retroexcavadora: 'Retroexcavadora', camion_pluma: 'Camión pluma', camion_transporte: 'Camión de transporte' };
+  const nombresTipo = { camioneta: 'Camioneta', grua_horquilla: 'Grúa horquilla', retroexcavadora: 'Retroexcavadora', camion_pluma: 'Camión pluma', camion_transporte: 'Camión de Transporte' };
   if (!nombresTipo[p.tipo]) throw new Error('Tipo de equipo desconocido');
   const id = String(p.id || p.patente || '').trim().toUpperCase();
   const pat = String(p.patente || '').trim().toUpperCase();
@@ -640,7 +640,7 @@ function configurar() {
   us.getRange('D2:D500').setDataValidation(lista(['SI', 'NO']));
   if (String(us.getRange('F1').getValue()) === '') us.getRange('E1:F1').setValues([['Alta', 'Rol']]);
   us.getRange('F2:F500').setDataValidation(lista(['Operador', 'Supervisor']));
-  eq.getRange('B2:B500').setDataValidation(lista(['Camioneta', 'Grúa horquilla', 'Retroexcavadora', 'Camión pluma', 'Camión de transporte']));
+  eq.getRange('B2:B500').setDataValidation(lista(['Camioneta', 'Grúa horquilla', 'Retroexcavadora', 'Camión pluma', 'Camión de Transporte']));
   eq.getRange('H2:H500').setDataValidation(lista(['km', 'horas']));
   eq.getRange('M2:M500').setDataValidation(lista(['SI', 'NO']));
   eq.getRange('I2:K500').setNumberFormat('dd-mm-yyyy');

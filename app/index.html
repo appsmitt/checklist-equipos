@@ -596,7 +596,7 @@ const TIPOS={
       {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (palanca)","Neumáticos delanteros y traseros","Neumático de repuesto"]},
       {g:"Cabina",items:["Parabrisas y limpia parabrisas","Espejos retrovisores","Puertas y ventanas","Bocina","Extintor","Cuñas y porta cuñas"]},
       {g:"Grúa pluma",items:["Pluma","Control remoto","Alarma de giro","Cables y roldanas","Gancho y seguro de gancho","Semáforo de carga","Estabilizadores y gatos","Tabla de carga en español","Eslingas"]}]},
-  camion_transporte:{nombre:"Camión de transporte",titulo:"CHECK LIST CAMIÓN DE TRANSPORTE",meta:["Prevención de Riesgo","Sociedad de Inversiones MITT SpA","Check List Camión de Transporte"],
+  camion_transporte:{nombre:"Camión de Transporte",titulo:"CHECK LIST CAMIÓN DE TRANSPORTE",meta:["Prevención de Riesgo","Sociedad de Inversiones MITT SpA","Check List Camión de Transporte"],
     todosCriticos:true,grupos:[
       {g:"Niveles",items:["Combustible","Aceite motor","Líquido refrigerante","Líquido de freno","Líquido hidráulico / dirección"]},
       {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica","Pértiga de 10 pies","Luces de gálibo / laterales","Estado estructura focos"]},
@@ -1306,7 +1306,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-23c";
+const APP_VER="2026-12-23d";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
