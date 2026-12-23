@@ -578,29 +578,29 @@ const TIPOS={
   grua_horquilla:{nombre:"Grúa horquilla",titulo:"CHECK LIST GRÚA HORQUILLA",meta:["Prevención de Riesgo","Sociedad de Inversiones MITT SpA","Check List Grúa Horquilla"],
     todosCriticos:true,grupos:[{g:"Inspección",items:[
       "Horquillas (uñas)","Mástil","Cilindros hidráulicos de desplazamiento uñas","Cuñas","Neumáticos traseros/delanteros",
-      "Check points neumáticos","Focos delantero/trasero","Estanque combustible","Chasis","Cinturón de seguridad","Espejos","Motor",
+      "Check points neumáticos","Focos delantero/trasero","Pértiga de 10 pies","Estanque combustible","Chasis","Cinturón de seguridad","Espejos","Motor",
       "Indicador temperatura, combustible","Volante dirección","Freno de mano","Asiento operador","Nivel aceite motor",
       "Alarma de retroceso","Bocina","Extintor","Botiquín","Nivel agua/aceite","Protección de cabina","Peldaños de acceso"]}]},
   retroexcavadora:{nombre:"Retroexcavadora",titulo:"CHECK LIST RETROEXCAVADORA",meta:["Prevención de Riesgo","Sociedad de Inversiones MITT SpA","Check List Retroexcavadora"],
     todosCriticos:true,grupos:[
       {g:"Niveles",items:["Nivel aceite motor","Nivel agua/refrigerante","Nivel líquido hidráulico","Nivel líquido de frenos","Combustible"]},
       {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (estacionamiento)","Neumáticos delanteros y traseros"]},
-      {g:"Seguridad",items:["Extintor","Botiquín","Cuñas","Alarma de retroceso","Baliza giratoria/estroboscópica","Bocina","Cinturón de seguridad","Barra antivuelco ROPS-FOPS","Corta corriente / interruptor de batería"]},
+      {g:"Seguridad",items:["Extintor","Botiquín","Cuñas","Alarma de retroceso","Baliza giratoria/estroboscópica","Pértiga de 10 pies","Bocina","Cinturón de seguridad","Barra antivuelco ROPS-FOPS","Corta corriente / interruptor de batería"]},
       {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno"]},
       {g:"Cabina",items:["Asiento operador","Espejos retrovisores","Parabrisas y limpia parabrisas","Puertas y ventanas"]},
       {g:"Implementos",items:["Balde pala delantera y dientes/cuchillas","Cilindros hidráulicos pala delantera (levante y volteo)","Aguilón (boom) y balancín (stick)","Balde retroexcavador y dientes","Cilindros hidráulicos retro (pluma, balancín y balde)","Estabilizadores (outriggers)","Pasadores y bujes","Mangueras hidráulicas / fugas","Chasis"]}]},
   camion_pluma:{nombre:"Camión pluma",titulo:"CHECK LIST CAMIÓN PLUMA",meta:["Revisión: 08-2020","Versión: 00","CH-EM-MITT-SGI-001"],
     todosCriticos:true,grupos:[
       {g:"Niveles",items:["Combustible","Aceite motor","Líquido refrigerante","Líquido de freno","Líquido hidráulico"]},
-      {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica"]},
+      {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica","Pértiga de 10 pies"]},
       {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (palanca)","Neumáticos delanteros y traseros","Neumático de repuesto"]},
       {g:"Cabina",items:["Parabrisas y limpia parabrisas","Espejos retrovisores","Puertas y ventanas","Bocina","Extintor","Cuñas y porta cuñas"]},
       {g:"Grúa pluma",items:["Pluma","Control remoto","Alarma de giro","Cables y roldanas","Gancho y seguro de gancho","Semáforo de carga","Estabilizadores y gatos","Tabla de carga en español","Eslingas"]}]},
   camion_transporte:{nombre:"Camión de transporte",titulo:"CHECK LIST CAMIÓN DE TRANSPORTE",meta:["Prevención de Riesgo","Sociedad de Inversiones MITT SpA","Check List Camión de Transporte"],
     todosCriticos:true,grupos:[
       {g:"Niveles",items:["Combustible","Aceite motor","Líquido refrigerante","Líquido de freno","Líquido hidráulico / dirección"]},
-      {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica","Luces de gálibo / laterales"]},
-      {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (estacionamiento)","Freno motor / de escape","Neumáticos delanteros y traseros","Neumático de repuesto","Pernos y tuercas de ruedas"]},
+      {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica","Pértiga de 10 pies","Luces de gálibo / laterales","Estado estructura focos"]},
+      {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (estacionamiento)","Freno motor / de escape","Neumáticos delanteros y traseros","Check points neumáticos","Neumático de repuesto","Pernos y tuercas de ruedas"]},
       {g:"Cabina",items:["Parabrisas y limpia parabrisas","Espejos retrovisores","Puertas y ventanas","Bocina","Cinturón de seguridad","Extintor","Botiquín","Cuñas y porta cuñas","Conos / triángulos"]},
       {g:"Carga",items:["Carrocería / plataforma","Barandas y compuertas","Puntos de amarre","Eslingas, cintas y trinquetes","Lona / cubierta de carga","Sistema de enganche (si aplica)"]}]}
 };
@@ -965,9 +965,15 @@ function buildPg1(v){
   // reparte grupos en dos columnas equilibradas
   let cols;
   if(T.total<=14){cols=[T.grupos];}
-  else{const half=(T.total+T.grupos.length)/2;let acc=0;const a=[],b=[];
-    if(T.grupos.length===1){const it=T.grupos[0].items,k=Math.ceil(it.length/2);a.push({g:T.grupos[0].g,items:it.slice(0,k)});b.push({g:T.grupos[0].g+" (cont.)",items:it.slice(k)});}
-    else T.grupos.forEach(G=>{(acc<half?a:b).push(G);acc+=G.items.length+1;});
+  else{ // llena la columna izquierda hasta la mitad de las filas; si un grupo no cabe, lo parte con "(cont.)"
+    const meta=Math.ceil((T.total+T.grupos.length+1)/2);let acc=0,lleno=false;const a=[],b=[];
+    T.grupos.forEach(G=>{const n=G.items.length+1;
+      if(lleno){b.push(G);return;}
+      if(acc+n<=meta+1){a.push(G);acc+=n;if(acc>=meta)lleno=true;return;}
+      const k=meta-acc-1;lleno=true;
+      if(k<2){b.push(G);return;}
+      if(G.items.length-k<2){a.push(G);acc+=n;return;}
+      a.push({g:G.g,items:G.items.slice(0,k)});b.push({g:G.g+" (cont.)",items:G.items.slice(k)});});
     cols=[a,b];}
   const crit=T.todosCriticos?"Cualquier ítem en M: no utilizar el equipo":"Ítems críticos: "+T.grupos[0].items.filter(it=>it.crit).map(it=>it.n).join(", ");
   const ob=obsLineas();
@@ -1068,7 +1074,7 @@ function buildPayload(v,pdfB64,nombre){
     respFatiga:!usaFat()?"Integrada en ítem 1 del check list":FATIGA.map(q=>q.id+":"+(D.fat[q.id]||"")).join(" ")+" 10:"+(bloq?"NO":"SI"),
     respChecklist:bloq?"":T.grupos.flatMap(G=>G.items).map(it=>it.n+":"+(D.ans[it.n]==="NA"?"N/A":D.ans[it.n]||"")).join(" "),
     pdfBase64:pdfB64,nombreBase:nombre,autofirma:!!SUP,
-    datos:SUP?null:{D:JSON.parse(JSON.stringify(D)),eq:JSON.parse(JSON.stringify(eq)),op:{nombre:S.user.nombre},
+    datos:SUP?null:{D:JSON.parse(JSON.stringify(D)),eq:JSON.parse(JSON.stringify(eq)),grupos:JSON.parse(JSON.stringify(TIPOS[eq.tipo].grupos)),op:{nombre:S.user.nombre},
       pf:{rut:S.pf.rut,licMun:S.pf.licMun,licInt:S.pf.licInt,licClase:S.pf.licClase,firma:S.pf.firma},gen:GEN}};
 }
 async function upload(){
@@ -1215,8 +1221,9 @@ function fEstado(txt,cls){const e=$("fEstado");e.className="drive"+(cls?" "+cls:
 function renderFSig(){$("fSig").innerHTML=S.pf.firma?`<img src="${S.pf.firma}" alt="Firma">`:"<em>Sin firma: tócala para dibujarla</em>";
   $("fPad").textContent=S.pf.firma?"Cambiar mi firma":"Dibujar mi firma";}
 async function conDatos(datos,fn){ // genera el documento con los datos del operador sin tocar el borrador propio
-  const Dprev=D;CTX=datos;D=datos.D;GEN=datos.gen;
-  try{return await fn();}finally{D=Dprev;CTX=null;GEN=null;SUP=null;}
+  const Dprev=D,T=TIPOS[datos.eq.tipo],Gprev=T&&T.grupos,Nprev=T&&T.total;CTX=datos;D=datos.D;GEN=datos.gen;
+  if(T&&datos.grupos){T.grupos=datos.grupos;T.total=datos.grupos.reduce((n,G)=>n+G.items.length,0);} // ítems vigentes cuando el operador guardó
+  try{return await fn();}finally{D=Dprev;if(T){T.grupos=Gprev;T.total=Nprev;}CTX=null;GEN=null;SUP=null;}
 }
 async function showFirma(cod){
   $("vApp").hidden=true;$("bar").hidden=true;$("vFirma").hidden=false;window.scrollTo(0,0);
@@ -1299,7 +1306,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-23a";
+const APP_VER="2026-12-23b";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
