@@ -580,7 +580,14 @@ const TIPOS={
       {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica"]},
       {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (palanca)","Neumáticos delanteros y traseros","Neumático de repuesto"]},
       {g:"Cabina",items:["Parabrisas y limpia parabrisas","Espejos retrovisores","Puertas y ventanas","Bocina","Extintor","Cuñas y porta cuñas"]},
-      {g:"Grúa pluma",items:["Pluma","Control remoto","Alarma de giro","Cables y roldanas","Gancho y seguro de gancho","Semáforo de carga","Estabilizadores y gatos","Tabla de carga en español","Eslingas"]}]}
+      {g:"Grúa pluma",items:["Pluma","Control remoto","Alarma de giro","Cables y roldanas","Gancho y seguro de gancho","Semáforo de carga","Estabilizadores y gatos","Tabla de carga en español","Eslingas"]}]},
+  camion_transporte:{nombre:"Camión de transporte",titulo:"CHECK LIST CAMIÓN DE TRANSPORTE",meta:["Prevención de Riesgo","Sociedad de Inversiones MITT SpA","Check List Camión de Transporte"],
+    todosCriticos:true,grupos:[
+      {g:"Niveles",items:["Combustible","Aceite motor","Líquido refrigerante","Líquido de freno","Líquido hidráulico / dirección"]},
+      {g:"Luces",items:["Luces altas y bajas","Luces intermitentes","Luces de freno","Luz y alarma de retroceso","Baliza estroboscópica","Luces de gálibo / laterales"]},
+      {g:"Frenos y neumáticos",items:["Freno de pie (pedal)","Freno de mano (estacionamiento)","Freno motor / de escape","Neumáticos delanteros y traseros","Neumático de repuesto","Pernos y tuercas de ruedas"]},
+      {g:"Cabina",items:["Parabrisas y limpia parabrisas","Espejos retrovisores","Puertas y ventanas","Bocina","Cinturón de seguridad","Extintor","Botiquín","Cuñas y porta cuñas","Conos / triángulos"]},
+      {g:"Carga",items:["Carrocería / plataforma","Barandas y compuertas","Puntos de amarre","Eslingas, cintas y trinquetes","Lona / cubierta de carga","Sistema de enganche (si aplica)"]}]}
 };
 // normaliza ítems a objetos y numera
 Object.values(TIPOS).forEach(T=>{let n=0;T.grupos.forEach(G=>{G.items=G.items.map(it=>{const o=typeof it==="string"?{t:it}:it;o.n=++n;if(T.todosCriticos)o.crit=true;return o;});});T.total=n;});
@@ -1001,8 +1008,8 @@ function buildPg2(checklistHecho){
 
 /* ================= Generar ================= */
 let out=null;
-// Camioneta y camión pluma: patente (si no tiene, el ID). Grúas y retroexcavadoras: ID interno.
-function fileBase(){const eq=eqActual(),porPatente=eq.tipo==="camioneta"||eq.tipo==="camion_pluma";
+// Camioneta, camión pluma y camión de transporte: patente (si no tiene, el ID). Grúas y retroexcavadoras: ID interno.
+function fileBase(){const eq=eqActual(),porPatente=["camioneta","camion_pluma","camion_transporte"].includes(eq.tipo);
   return ("CheckList_"+((porPatente&&eq.patente)||eq.id||"equipo")+"_"+D.fecha+"_"+D.hora.replace(":","")).replace(/[^\w\-]/g,"");}
 async function snap(el){return html2canvas(el,{scale:1.6,backgroundColor:"#ffffff",useCORS:true,logging:false,windowWidth:794,x:0,y:0,scrollX:0,scrollY:0});}
 async function generate(){
@@ -1115,7 +1122,7 @@ $("fcSave").addEventListener("click",async()=>{
 
 /* ================= Agregar equipo ================= */
 $("neTipo").innerHTML=Object.keys(TIPOS).map(k=>`<option value="${k}">${TIPOS[k].nombre}</option>`).join("");
-const medPorTipo=k=>k==="camioneta"||k==="camion_pluma"?"km":"horas";
+const medPorTipo=k=>["camioneta","camion_pluma","camion_transporte"].includes(k)?"km":"horas";
 $("neTipo").addEventListener("change",e=>{$("neMed").value=medPorTipo(e.target.value);});
 $("btnNuevoEq").addEventListener("click",()=>{
   ["nePat","neId","neMarca","neModelo","neAnio","neMant","neRev","nePer","neSoap"].forEach(id=>$(id).value="");
@@ -1192,7 +1199,7 @@ $("fBtn").addEventListener("click",async()=>{
   try{
     const doc=await conDatos(fDoc.datos,()=>{SUP={nombre:S.user.nombre,firma:S.pf.firma};return armarDocumento();});
     await run("firmar",fDoc.cod,doc.pdfB64);
-    const eq=fDoc.datos.eq,porPat=eq.tipo==="camioneta"||eq.tipo==="camion_pluma";
+    const eq=fDoc.datos.eq,porPat=["camioneta","camion_pluma","camion_transporte"].includes(eq.tipo);
     fDoc.pdfBlob=doc.pdfBlob;fDoc.nombre=("CheckList_"+((porPat&&eq.patente)||eq.id)+"_"+fDoc.datos.D.fecha+"_"+fDoc.datos.D.hora.replace(":","")).replace(/[^\w\-]/g,"");
     $("fPrev").src=doc.jpgURL;$("fFirmaBox").hidden=true;$("fDlRow").hidden=false;
     fEstado("Firmado. El PDF en Drive quedó con la firma del operador y la tuya.","ok");
@@ -1246,7 +1253,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-14a";
+const APP_VER="2026-12-23a";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

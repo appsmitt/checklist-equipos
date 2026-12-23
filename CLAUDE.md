@@ -38,7 +38,8 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   PIN olvidado: escribir `1234` en su celda. Baja: Activo = NO. Bloqueo 15 min tras 5 intentos.
 - `Equipos`: ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor (km/horas) | Venc. revisión técnica |
   Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo.
-- Registros: `Camioneta`, `Grúa horquilla`, `Retroexcavadora`, `Camión pluma` (una fila por check list).
+- Registros: `Camioneta`, `Grúa horquilla`, `Retroexcavadora`, `Camión pluma`, `Camión de transporte` (una fila por check list;
+  la pestaña de un tipo nuevo se crea sola al primer guardado).
   Columnas S–V: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma.
 - `Historial equipos`: cambios de fechas y altas de equipos hechos desde la app (con quién y cuándo).
 - `Registro`: historial antiguo de camioneta (antes de la v2).
@@ -46,7 +47,7 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
 
 ## Drive
 Carpeta raíz `Check list camionetas` (CARPETA_ID) → `<Tipo>/<Año>/<MM Mes>/CheckList_<Patente o ID>_<fecha>_<hora>.pdf`
-(camioneta y camión pluma: patente, o ID si no tiene; grúa horquilla y retroexcavadora: ID)
+(camioneta, camión pluma y camión de transporte: patente, o ID si no tiene; grúa horquilla y retroexcavadora: ID)
 y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Drive; el usuario puede bajar PDF o JPG al celular.
 
 ## Reglas de negocio acordadas
@@ -69,7 +70,7 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
   con solo su firma. Casilla "Soy el supervisor" (solo Rol Supervisor): firma en ambos lados, queda Firmado de inmediato.
 - Códigos de formato: Camioneta CHL-VEH-MITT-SGI-01 (Versión 08-2025, Rev. N°04); Camión pluma CH-EM-MITT-SGI-001
   (Rev. 08-2020, Versión 00, lista reducida ~29 ítems); Fatiga Rev. 00. Grúa horquilla (24 ítems) y Retroexcavadora
-  (33 ítems agrupados) no tienen código oficial: pendiente que Prevención lo asigne.
+  (33 ítems agrupados) y Camión de transporte (32 ítems, km, propuesta propia) no tienen código oficial: pendiente que Prevención lo asigne.
 
 ## Pendientes
 - Cargar todos los equipos y usuarios en el Sheet.

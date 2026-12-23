@@ -6,7 +6,7 @@
  *   Usuarios          Nombre | RUT | PIN | Activo   (usuario nuevo: PIN 1234; al entrar crea uno propio, que se guarda cifrado)
  *   Equipos           ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor | Venc. revisión técnica |
  *                     Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo
- *   Camioneta / Grúa horquilla / Retroexcavadora / Camión pluma   (un registro por check list)
+ *   Camioneta / Grúa horquilla / Retroexcavadora / Camión pluma / Camión de transporte   (un registro por check list)
  *   Historial equipos (cambios de fechas hechos desde la app)
  *
  * Propiedades del script:  HOJA_ID, CARPETA_ID, SAL, CORREO_AVISO (a quién avisar de registros nuevos;
@@ -18,7 +18,8 @@ const TIPOS = {
   camioneta:       { hoja: 'Camioneta',       carpeta: 'Camionetas' },
   grua_horquilla:  { hoja: 'Grúa horquilla',  carpeta: 'Grúas horquilla' },
   retroexcavadora: { hoja: 'Retroexcavadora', carpeta: 'Retroexcavadoras' },
-  camion_pluma:    { hoja: 'Camión pluma',    carpeta: 'Camiones pluma' }
+  camion_pluma:    { hoja: 'Camión pluma',    carpeta: 'Camiones pluma' },
+  camion_transporte: { hoja: 'Camión de transporte', carpeta: 'Camiones de transporte' }
 };
 
 const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo', 'Alta', 'Rol'];
@@ -398,7 +399,7 @@ function actualizarEquipo(usuario, p) {
  * p = { tipo, id, patente, marca, modelo, anio, faena, medidor:'km'|'horas', proxMant, revTec, permiso, soap }
  */
 function agregarEquipo(usuario, p) {
-  const nombresTipo = { camioneta: 'Camioneta', grua_horquilla: 'Grúa horquilla', retroexcavadora: 'Retroexcavadora', camion_pluma: 'Camión pluma' };
+  const nombresTipo = { camioneta: 'Camioneta', grua_horquilla: 'Grúa horquilla', retroexcavadora: 'Retroexcavadora', camion_pluma: 'Camión pluma', camion_transporte: 'Camión de transporte' };
   if (!nombresTipo[p.tipo]) throw new Error('Tipo de equipo desconocido');
   const id = String(p.id || p.patente || '').trim().toUpperCase();
   const pat = String(p.patente || '').trim().toUpperCase();
@@ -432,7 +433,13 @@ function ss_() {
 }
 
 function hoja_(nombre) {
-  const h = ss_().getSheetByName(nombre);
+  let h = ss_().getSheetByName(nombre);
+  if (!h && Object.keys(TIPOS).some(k => TIPOS[k].hoja === nombre)) {
+    h = ss_().insertSheet(nombre);   // pestaña de registro de un tipo nuevo: se crea sola
+    h.getRange(1, 1, 1, H_REGISTRO.length).setValues([H_REGISTRO]).setFontWeight('bold')
+      .setBackground('#3B3D41').setFontColor('#FFFFFF');
+    h.setFrozenRows(1);
+  }
   if (!h) throw new Error('Falta la pestaña "' + nombre + '". Ejecuta configurar().');
   return h;
 }
@@ -465,6 +472,7 @@ function claveTipo_(v) {
   if (/horquilla/.test(t)) return 'grua_horquilla';
   if (/retro/.test(t)) return 'retroexcavadora';
   if (/pluma/.test(t)) return 'camion_pluma';
+  if (/transporte/.test(t)) return 'camion_transporte';
   return null;
 }
 
@@ -529,7 +537,7 @@ function configurar() {
   us.getRange('D2:D500').setDataValidation(lista(['SI', 'NO']));
   if (String(us.getRange('F1').getValue()) === '') us.getRange('E1:F1').setValues([['Alta', 'Rol']]);
   us.getRange('F2:F500').setDataValidation(lista(['Operador', 'Supervisor']));
-  eq.getRange('B2:B500').setDataValidation(lista(['Camioneta', 'Grúa horquilla', 'Retroexcavadora', 'Camión pluma']));
+  eq.getRange('B2:B500').setDataValidation(lista(['Camioneta', 'Grúa horquilla', 'Retroexcavadora', 'Camión pluma', 'Camión de transporte']));
   eq.getRange('H2:H500').setDataValidation(lista(['km', 'horas']));
   eq.getRange('M2:M500').setDataValidation(lista(['SI', 'NO']));
   eq.getRange('I2:K500').setNumberFormat('dd-mm-yyyy');
