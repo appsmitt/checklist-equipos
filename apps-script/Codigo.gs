@@ -689,28 +689,31 @@ function enviado(usuario, codigo, nombre) {
 }
 
 /* ================= Informe semanal para jefatura =================
-   Lunes 07:00 (activarInformeSemanal): PDF de la semana anterior (lunes a domingo) a Drive "Informes/" y por correo
-   a la propiedad CORREO_INFORME (correos separados por coma; si no existe, CORREO_AVISO o la cuenta del script).
-   informeAhora(): genera el de la semana pasada en el momento, para probar. */
+   Lunes 18:00 (activarInformeSemanal): PDF de la semana martes a lunes a Drive "Informes/" y por correo a CORREOS_INFORME
+   (o a la propiedad CORREO_INFORME si existe: correos separados por coma).
+   informeAhora(): genera el informe de la última semana martes–lunes en el momento, para probar. */
+
+const CORREOS_INFORME = 'denny.torrelio@mitt.cl,Javiera.torrelio@mitt.cl,administrador.dmh@mitt.cl';
 
 function activarInformeSemanal() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'informeSemanal').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('informeSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).create();
-  Logger.log('Listo: el informe saldrá todos los lunes a las 07:00.');
+  ScriptApp.newTrigger('informeSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(18).nearMinute(0).create();
+  Logger.log('Listo: el informe saldrá todos los lunes a las 18:00 (Google lo ejecuta entre 18:00 y 19:00).');
 }
 
 function informeAhora() { informeSemanal(); }
 
 function informeSemanal() {
   const tz = Session.getScriptTimeZone(), hoy = new Date();
-  const lunes = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - ((hoy.getDay() + 6) % 7) - 7);
-  const domingo = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 6);
-  const inf = calcInforme_(datosInforme_(), lunes, domingo, hoy);
-  const nombre = 'Informe check list ' + Utilities.formatDate(lunes, tz, 'yyyy-MM-dd') + ' al ' + Utilities.formatDate(domingo, tz, 'yyyy-MM-dd') + '.pdf';
+  // semana martes a lunes: termina el último lunes (hoy, si es lunes)
+  const hasta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - ((hoy.getDay() + 6) % 7));
+  const desde = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate() - 6);
+  const inf = calcInforme_(datosInforme_(), desde, hasta, hoy);
+  const nombre = 'Informe check list ' + Utilities.formatDate(desde, tz, 'yyyy-MM-dd') + ' al ' + Utilities.formatDate(hasta, tz, 'yyyy-MM-dd') + '.pdf';
   const pdf = Utilities.newBlob(htmlInforme_(inf), 'text/html', 'informe.html').getAs('application/pdf').setName(nombre);
   const archivo = obtenerCarpeta_(raiz_(), 'Informes').createFile(pdf);
   const props = PropertiesService.getScriptProperties();
-  const para = props.getProperty('CORREO_INFORME') || props.getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail();
+  const para = props.getProperty('CORREO_INFORME') || CORREOS_INFORME;
   MailApp.sendEmail({ to: para, subject: 'Informe semanal check list equipos · ' + inf.periodo,
     body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
   return archivo.getUrl();
@@ -824,7 +827,7 @@ function htmlInforme_(inf) {
     [k.equiposCon + ' / ' + k.equipos, 'Equipos con check list'], [k.noApto, 'Resultados NO APTO'], [k.pendientes, 'Firmas pendientes (total)'],
     [k.pctFirm == null ? '—' : k.pctFirm + ' %', 'Firmados de la semana']];
 
-  let h = '<html><head><meta charset="utf-8"><style>@page{size:A4;margin:14mm 12mm}body{font-family:Montserrat,Arial,sans-serif;color:' + G + '}</style></head><body>';
+  let h = '<html><head><meta charset="utf-8"><style>body{font-family:Montserrat,Arial,sans-serif;color:' + G + '}</style></head><body>';
   h += '<table style="width:100%;border-collapse:collapse"><tr><td style="width:150px"><img src="' + LOGO_INFORME + '" style="width:140px"></td>'
      + '<td style="text-align:right"><div style="font-size:20px;font-weight:900;font-style:italic;color:' + G + '">INFORME SEMANAL CHECK LIST EQUIPOS</div>'
      + '<div style="font-size:10px;color:#666;margin-top:3px">Semana ' + e(inf.periodo) + ' · Generado el ' + e(inf.generado) + '</div></td></tr></table>';
@@ -836,7 +839,7 @@ function htmlInforme_(inf) {
   h += h2(1, 'Resumen ejecutivo') + '<ul style="margin:4px 0 0 16px;padding:0;font-size:10.5px;line-height:1.5">' + inf.resumen.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>';
 
   h += h2(2, 'Cumplimiento por equipo') + '<div style="font-size:9px;color:#666">Cantidad de check list por día. — = sin check list; rojo = hubo resultado NO APTO.</div>';
-  h += tabla(['Equipo', 'Tipo'].concat(inf.dias, ['Días']), inf.equipos.map(q => td('<b>' + e(q.id) + '</b>' + (q.patente ? ' · ' + e(q.patente) : '')) + td(e(q.tipo))
+  h += tabla(['Equipo'].concat(inf.dias, ['Días']), inf.equipos.map(q => td('<b>' + e(q.id) + '</b><br><span style="color:#666;font-size:8.5px">' + e(q.tipo) + (q.patente ? ' · ' + e(q.patente) : '') + '</span>', 'white-space:nowrap')
        + q.porDia.map(x => td(x.n ? (x.noApto ? badge(x.n, R) : '<b>' + x.n + '</b>') : '<span style="color:#B0B0B0">—</span>', 'text-align:center')).join('')
        + td(q.diasCon ? q.diasCon + ' / 7' : badge('0 / 7', R), 'text-align:right')), 'No hay equipos activos.');
 

@@ -76,9 +76,9 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
   (33 ítems agrupados) y Camión de Transporte (34 ítems, km, propuesta propia) no tienen código oficial: pendiente que Prevención lo asigne.
 
 ## Informe semanal (jefatura)
-- `informeSemanal()` en Codigo.gs: PDF de la semana anterior (lunes a domingo) → Drive `Informes/` + correo a la propiedad
-  `CORREO_INFORME` (varios separados por coma; si no, `CORREO_AVISO` o apps@). Disparador: ejecutar `activarInformeSemanal()` una vez
-  (lunes 07:00). `informeAhora()` para probar. Contenido: KPIs, cumplimiento equipo×día, check list por persona (0 = sin check list;
+- `informeSemanal()` en Codigo.gs: PDF de la semana martes a lunes → Drive `Informes/` + correo a `CORREOS_INFORME`
+  (denny.torrelio@, Javiera.torrelio@, administrador.dmh@mitt.cl; la propiedad `CORREO_INFORME` lo reemplaza si existe).
+  Disparador: ejecutar `activarInformeSemanal()` una vez (lunes 18:00). El PDF lo hace el conversor HTML de Google (más simple que Chrome). `informeAhora()` para probar. Contenido: KPIs, cumplimiento equipo×día, check list por persona (0 = sin check list;
   ojo turno 7x7), firmas pendientes acumuladas por supervisor ("Enviado a"), firmas hechas, NO APTO y repetidos, acciones.
 - "Enviar a supervisor" obliga a elegir el supervisor (lista de Rol Supervisor activos, recuerda el último) y lo anota en `Enviado a`.
 
