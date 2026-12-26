@@ -712,7 +712,7 @@ function periodoInforme_(hoy) {
   const hasta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - ((hoy.getDay() + 6) % 7));
   const desde = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate() - 6);
   const f = x => Utilities.formatDate(x, tz, 'yyyy-MM-dd');
-  return { desde: desde, hasta: hasta, clave: f(desde), nombre: 'Informe check list ' + f(desde) + ' al ' + f(hasta) + '.pdf' };
+  return { desde: desde, hasta: hasta, clave: f(desde), nombre: 'Mantencion y horometros ' + f(desde) + ' al ' + f(hasta) + '.pdf' };
 }
 
 function tokenInforme_(t) {
@@ -834,8 +834,9 @@ function calcInforme_(d, desde, hasta, hoy) {
       const item = (t.match(/^([^:]{2,40}):\s/) || [])[1];
       const k = r.equipo + '|' + (item || t).toLowerCase().replace(/[^a-záéíóúñ0-9]+/g, ' ').trim();
       if (vistas[k]) return; vistas[k] = 1;
-      const f = fallas[k] || (fallas[k] = { equipo: r.equipo, texto: t, veces: 0, primera: r.fecha, ultima: r.fecha, noApto: false });
-      f.veces++; f.ultima = r.fecha; f.texto = t; if (/NO APTO/i.test(r.resultado)) f.noApto = true; });
+      const f = fallas[k] || (fallas[k] = { equipo: r.equipo, texto: t, veces: 0, dias: {}, primera: r.fecha, ultima: r.fecha, noApto: false });
+      if (!f.dias[r.fecha]) { f.dias[r.fecha] = 1; f.veces++; } // veces = días distintos (un check list guardado dos veces no cuenta doble)
+      f.ultima = r.fecha; f.texto = t; if (/NO APTO/i.test(r.resultado)) f.noApto = true; });
   });
 
   // documentos vencidos o por vencer (30 días)
@@ -898,7 +899,7 @@ function htmlInforme_(inf) {
        + td(q.semanas == null ? '—' : q.semanas, 'text-align:right') + td(q.diasCL + ' / 7', 'text-align:right')
        + td(badge(q.estado, colEstado[q.estado] || G, q.estado === 'MANTENCIÓN PRÓXIMA' ? T : '#fff'))), 'No hay equipos activos.');
 
-  h += h2(3, 'Fallas reportadas en los check list') + '<div style="font-size:8.5px;color:#666">Ítems en M y observaciones del operador. Repetidas = falla informada varios días sin reparar.</div>';
+  h += h2(3, 'Fallas reportadas en los check list') + '<div style="font-size:8.5px;color:#666">Ítems en M y observaciones del operador. Veces = días en que se informó; repetida = sigue sin reparar.</div>';
   h += tabla(['Equipo', 'Falla informada', '>Veces', 'Desde', 'Último reporte', 'Resultado'], inf.fallas.map(f => td('<b>' + e(f.equipo) + '</b>', 'white-space:nowrap') + td(e(f.texto))
        + td(f.veces > 1 ? badge(f.veces, R) : f.veces, 'text-align:right') + td(e(f.primera), 'white-space:nowrap') + td(e(f.ultima), 'white-space:nowrap')
        + td(f.noApto ? badge('NO APTO', R) : badge('APTO', V))), 'Sin fallas reportadas en la semana.');
