@@ -170,7 +170,7 @@ function rutValido_(r) {
 
 function avisarRegistro_(nombre, rut, fecha) {
   try {
-    const para = PropertiesService.getScriptProperties().getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail();
+    const para = correoAviso_();
     if (!para) return;
     MailApp.sendEmail({
       to: para,
@@ -625,6 +625,7 @@ function ultimasLecturas_() {
  */
 function configurar() {
   const ss = ss_();
+  config_();
   const crear = (nombre, enc, color) => {
     let h = ss.getSheetByName(nombre);
     if (!h) h = ss.insertSheet(nombre);
@@ -692,12 +693,42 @@ function enviado(usuario, codigo, nombre) {
 
 /* ================= Informe semanal para jefatura =================
    Semana martes a lunes. Lunes 18:00: GitHub Actions (.github/workflows/informe.yml) pide el HTML (informeHtml),
-   lo imprime con Chrome y lo devuelve (informeGuardar): se guarda en Drive "Informes/" y se envía a CORREOS_INFORME
-   (la propiedad CORREO_INFORME lo reemplaza si existe). Clave compartida: propiedad INFORME_TOKEN = secret de GitHub.
+   lo imprime con Chrome y lo devuelve (informeGuardar): se guarda en Drive "Informes/" y se envía a los destinatarios
+   (o los de la pestaña Config del Sheet). Clave compartida: propiedad INFORME_TOKEN = secret de GitHub.
    Respaldo: lunes 20:00 (activarInformeSemanal) si GitHub no lo envió, sale con el conversor de Google (más simple).
    informeAhora(): envía en el momento la versión Google de la última semana, para probar. */
 
 const CORREOS_INFORME = 'denny.torrelio@mitt.cl,Javiera.torrelio@mitt.cl,administrador.dmh@mitt.cl';
+
+/* ================= Pestaña Config (editable en el Sheet) =================
+   Clave | Valor | Descripción. Si la pestaña no existe se crea sola con los valores por defecto.
+   Correos: separados por coma o punto y coma. Un valor vacío usa el de por defecto. */
+const CONFIG_DEF = [
+  ['Destinatarios informe', CORREOS_INFORME, 'Reciben el informe semanal de mantención (lunes 18:00). Separar con coma.'],
+  ['Correo avisos', '', 'Avisos de usuarios nuevos e informes de prueba. Vacío = cuenta del script (apps@).'],
+  ['Umbral mantención km', 1500, 'Km que faltan para marcar MANTENCIÓN PRÓXIMA.'],
+  ['Umbral mantención horas', 100, 'Horas que faltan para marcar MANTENCIÓN PRÓXIMA.'],
+  ['Días aviso documentos', 30, 'Avisar documentos que vencen dentro de estos días.']
+];
+
+function config_() {
+  const ss = ss_();
+  let h = ss.getSheetByName('Config');
+  if (!h) {
+    h = ss.insertSheet('Config');
+    h.getRange(1, 1, 1, 3).setValues([['Clave', 'Valor', 'Descripción']]).setFontWeight('bold').setBackground('#F2A900').setFontColor('#FFFFFF');
+    h.getRange(2, 1, CONFIG_DEF.length, 3).setValues(CONFIG_DEF);
+    h.setFrozenRows(1); h.setColumnWidth(1, 190); h.setColumnWidth(2, 420); h.setColumnWidth(3, 420);
+  }
+  const c = {};
+  CONFIG_DEF.forEach(x => c[x[0]] = x[1]);
+  h.getDataRange().getValues().slice(1).forEach(f => { const k = String(f[0]).trim(); if (k && String(f[1]).trim() !== '') c[k] = f[1]; });
+  return c;
+}
+
+const correos_ = v => String(v || '').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
+function correoAviso_() { return correos_(config_()['Correo avisos']) || PropertiesService.getScriptProperties().getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail(); }
+function correosInforme_() { return correos_(config_()['Destinatarios informe']) || CORREOS_INFORME; }
 
 function activarInformeSemanal() {
   ScriptApp.getProjectTriggers().filter(t => /^informe/.test(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
@@ -748,7 +779,7 @@ function enviarInforme_(p, pdf, prueba) {
     const inf = calcInforme_(datosInforme_(), p.desde, p.hasta, new Date());
     const carpeta = obtenerCarpeta_(raiz_(), 'Informes');
     const archivo = (prueba ? obtenerCarpeta_(carpeta, 'Pruebas') : carpeta).createFile(pdf);
-    MailApp.sendEmail({ to: prueba ? (props.getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail()) : (props.getProperty('CORREO_INFORME') || CORREOS_INFORME),
+    MailApp.sendEmail({ to: prueba ? correoAviso_() : correosInforme_(),
       subject: (prueba ? '[PRUEBA] ' : '') + 'Mantención y horómetros de equipos · semana ' + inf.periodo,
       body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
     if (!prueba) props.setProperty('INFORME_ENVIADO', p.clave);
@@ -790,7 +821,9 @@ function datosInforme_() {
         operador: txt(f[5]), lectura: numero_(f[7]), resultado: txt(f[10]), itemsM: txt(f[11]), obs: txt(f[12]), alerta: txt(f[13]) });
     });
   });
-  return { equipos: equipos, registros: registros };
+  const c = config_();
+  return { equipos: equipos, registros: registros,
+    umbral: { km: numero_(c['Umbral mantención km']) || 1500, h: numero_(c['Umbral mantención horas']) || 100 }, diasDocs: numero_(c['Días aviso documentos']) || 30 };
 }
 
 /** Cálculos del informe de mantención (sin acceso al Sheet: se puede probar fuera de Apps Script). */
@@ -801,7 +834,7 @@ function calcInforme_(d, desde, hasta, hoy) {
   const enSem = r => clave(r.d) >= clave(desde) && clave(r.d) <= clave(hasta);
   const regs = d.registros.map(r => Object.assign({}, r, { d: dia(r.fecha) })).filter(r => r.d && clave(r.d) <= clave(hasta))
     .sort((a, b) => a.d - b.d || String(a.hora).localeCompare(String(b.hora), undefined, { numeric: true }));
-  const UMBRAL = { km: 1500, h: 100 }, DOCS = 30;
+  const UMBRAL = d.umbral || { km: 1500, h: 100 }, DOCS = d.diasDocs || 30;
   const trivial = /^(sin observaci[oó]n(es)?|todo bien|ok|bien|n\/?a|-|ninguna?)\.?$/i;
 
   const equipos = d.equipos.filter(e => e.activo).map(e => {
@@ -849,7 +882,7 @@ function calcInforme_(d, desde, hasta, hoy) {
   const n = k => equipos.filter(e => e.estado === k).length;
   const fl = Object.keys(fallas).map(k => fallas[k]).sort((a, b) => b.veces - a.veces || a.equipo.localeCompare(b.equipo));
   const fmt = (v, u) => v == null ? '—' : (u === 'h' ? v.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-CL')) + ' ' + u;
-  const inf = { periodo: dd(desde) + ' al ' + dd(hasta), generado: dd(hoy), equipos: equipos, fallas: fl, docs: docs, fmt: null,
+  const inf = { periodo: dd(desde) + ' al ' + dd(hasta), generado: dd(hoy), equipos: equipos, fallas: fl, docs: docs, umbral: UMBRAL, diasDocs: DOCS,
     kpi: { controlados: equipos.filter(e => e.diasCL).length, total: equipos.length, vencidas: n('MANTENCIÓN VENCIDA'),
            proximas: n('MANTENCIÓN PRÓXIMA'), noApto: n('NO APTO'), fallas: Object.keys(fl.reduce((o, f) => (o[f.equipo] = 1, o), {})).length, docs: docs.length } };
   const lista = (arr, f) => arr.map(f).join('; ');
@@ -889,7 +922,7 @@ function htmlInforme_(inf) {
        '<td style="border:1px solid #E0E0E0;border-top:3px solid ' + O + ';padding:6px;vertical-align:top"><div style="font-size:16px;font-weight:bold;color:' + G + '">' + e(x[0]) + '</div><div style="font-size:7px;color:#666;text-transform:uppercase">' + e(x[1]) + '</div></td>').join('') + '</tr></table>';
   h += h2(1, 'Resumen') + '<ul style="margin:3px 0 0 16px;padding:0;font-size:10px;line-height:1.45">' + inf.resumen.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>';
 
-  h += h2(2, 'Horómetros, kilometraje y mantención') + '<div style="font-size:8.5px;color:#666">Uso = avance del medidor en la semana. Próxima = faltante para la mantención programada (umbral: 1.500 km o 100 h). Semanas = al ritmo de esta semana.</div>';
+  h += h2(2, 'Horómetros, kilometraje y mantención') + '<div style="font-size:8.5px;color:#666">Uso = avance del medidor en la semana. Próxima = faltante para la mantención programada (umbral: ' + inf.umbral.km.toLocaleString('es-CL') + ' km o ' + inf.umbral.h.toLocaleString('es-CL') + ' h). Semanas = al ritmo de esta semana.</div>';
   h += tabla(['Equipo', '>Última lectura', '>Uso semana', '>Próx. mant.', '>Faltan', '>Semanas', '>Días c/ check', 'Estado'], inf.equipos.map(q =>
        td('<b>' + e(q.id) + '</b><br><span style="color:#666;font-size:8px">' + e(q.tipo) + (q.patente ? ' · ' + e(q.patente) : '') + '</span>', 'white-space:nowrap')
        + td(fmt(q.ult, q.u) + '<br><span style="color:#666;font-size:8px">' + e(q.ultF) + '</span>', 'text-align:right;white-space:nowrap')
@@ -904,7 +937,7 @@ function htmlInforme_(inf) {
        + td(f.veces > 1 ? badge(f.veces, R) : f.veces, 'text-align:right') + td(e(f.primera), 'white-space:nowrap') + td(e(f.ultima), 'white-space:nowrap')
        + td(f.noApto ? badge('NO APTO', R) : badge('APTO', V))), 'Sin fallas reportadas en la semana.');
 
-  h += h2(4, 'Documentos vencidos o por vencer (30 días)');
+  h += h2(4, 'Documentos vencidos o por vencer (' + inf.diasDocs + ' días)');
   h += tabla(['Equipo', 'Documento', 'Vence', '>Días'], inf.docs.map(x => td('<b>' + e(x.equipo) + '</b>') + td(e(x.doc)) + td(e(x.vence))
        + td(x.dias < 0 ? badge('VENCIDO', R) : x.dias <= 7 ? badge(x.dias, A, T) : x.dias, 'text-align:right')), 'Sin documentos por vencer. Equipos sin fecha cargada en Equipos no se controlan.');
 

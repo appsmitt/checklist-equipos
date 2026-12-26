@@ -43,6 +43,8 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   Columnas S–W: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma | Enviado a.
 - `Historial equipos`: cambios de fechas y altas de equipos hechos desde la app (con quién y cuándo).
 - `Registro`: historial antiguo de camioneta (antes de la v2).
+- `Config`: Clave | Valor | Descripción (se crea sola): Destinatarios informe, Correo avisos, Umbral mantención km/horas,
+  Días aviso documentos. Valor vacío = por defecto. Manda sobre las propiedades CORREO_AVISO / CORREO_INFORME.
 - Propiedades del script: `HOJA_ID`, `CARPETA_ID`, `SAL` (no borrar `SAL`: invalida todos los PIN).
 
 ## Drive
@@ -76,8 +78,8 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
   (33 ítems agrupados) y Camión de Transporte (34 ítems, km, propuesta propia) no tienen código oficial: pendiente que Prevención lo asigne.
 
 ## Informe semanal (jefatura)
-- Semana martes a lunes, sale el lunes 18:00 a `CORREOS_INFORME` (denny.torrelio@, Javiera.torrelio@, administrador.dmh@mitt.cl;
-  la propiedad `CORREO_INFORME` lo reemplaza si existe). Enfoque mantención (1 página): por equipo última lectura, uso semanal,
+- Semana martes a lunes, sale el lunes 18:00 a los "Destinatarios informe" de la pestaña `Config`
+  (por defecto denny.torrelio@, Javiera.torrelio@, administrador.dmh@mitt.cl). Enfoque mantención (1 página): por equipo última lectura, uso semanal,
   próxima mantención, faltante y semanas al ritmo actual (umbral próxima 1.500 km / 100 h), días con check list y estado;
   fallas reportadas (ítems M + observaciones, agrupadas, repetidas); documentos vencidos o por vencer (30 días).
 - PDF con Chrome en GitHub Actions (`.github/workflows/informe.yml` + `informe/generar.mjs`): pide `informeHtml` al Apps Script,
