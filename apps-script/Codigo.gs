@@ -30,7 +30,7 @@ const H_REGISTRO = ['Fecha', 'Hora', 'Turno', 'Equipo', 'Patente', 'Operador', '
   'Fatiga', 'Resultado', 'Ítems en M', 'Observaciones', 'Alerta lectura', 'PDF', 'Registrado el',
   'Respuestas fatiga', 'Respuestas check list', 'Estado firma', 'Supervisor', 'Firmado el', 'Código firma'];
 // Columnas (1-based) de la firma del supervisor en las hojas de registro
-const C_PDF = 15, C_ESTADO = 19, C_SUP = 20, C_FIRMADO = 21, C_CODIGO = 22;
+const C_PDF = 15, C_ESTADO = 19, C_SUP = 20, C_FIRMADO = 21, C_CODIGO = 22, C_ENVIADO = 23;
 const H_HISTORIAL = ['Fecha', 'Usuario', 'Equipo', 'Campo', 'Anterior', 'Nuevo', 'Respaldo'];
 
 // Campos de Equipos que la app puede actualizar -> columna (1-based)
@@ -46,7 +46,8 @@ const MESES = ['01 Enero','02 Febrero','03 Marzo','04 Abril','05 Mayo','06 Junio
                '07 Julio','08 Agosto','09 Septiembre','10 Octubre','11 Noviembre','12 Diciembre'];
 
 const FUNCIONES = { login: login, cambiarPin: cambiarPin, getEquipos: getEquipos, guardar: guardar, actualizarEquipo: actualizarEquipo, agregarEquipo: agregarEquipo,
-  verParaFirmar: verParaFirmar, firmar: firmar, lecturasEquipo: lecturasEquipo, corregirLectura: corregirLectura };
+  verParaFirmar: verParaFirmar, firmar: firmar, lecturasEquipo: lecturasEquipo, corregirLectura: corregirLectura,
+  supervisores: supervisores, enviado: enviado };
 
 /* ================= entrada HTTP ================= */
 
@@ -274,9 +275,11 @@ function guardar(usuario, p) {
 /* ================= firma del supervisor ================= */
 
 function encabezadosFirma_(hoja) {
-  if (hoja.getRange(1, C_ESTADO).getValue() !== '') return;
-  hoja.getRange(1, C_ESTADO, 1, 4).setValues([['Estado firma', 'Supervisor', 'Firmado el', 'Código firma']])
-    .setFontWeight('bold').setBackground('#3B3D41').setFontColor('#FFFFFF');
+  if (hoja.getRange(1, C_ESTADO).getValue() === '')
+    hoja.getRange(1, C_ESTADO, 1, 4).setValues([['Estado firma', 'Supervisor', 'Firmado el', 'Código firma']])
+      .setFontWeight('bold').setBackground('#3B3D41').setFontColor('#FFFFFF');
+  if (hoja.getRange(1, C_ENVIADO).getValue() === '')
+    hoja.getRange(1, C_ENVIADO).setValue('Enviado a').setFontWeight('bold').setBackground('#3B3D41').setFontColor('#FFFFFF');
 }
 
 /** Busca el registro por su código de firma en todas las hojas de registro. */
@@ -664,3 +667,205 @@ function configurar() {
    Usuario nuevo: se registra solo desde la app (queda Activo SI y llega un correo de aviso),
    o agrega a mano una fila en Usuarios con Nombre, RUT, PIN 1234 y Activo SI.
    PIN olvidado: escribe 1234 en su celda PIN; en su próximo ingreso crea uno nuevo. */
+
+
+/* ================= Enviar a supervisor: queda registrado a quién ================= */
+
+/** Supervisores activos (para elegir a quién se envía el link de firma). */
+function supervisores(usuario) {
+  return hoja_('Usuarios').getDataRange().getValues().slice(1)
+    .filter(f => esSi_(f[3]) && /supervisor/i.test(String(f[5] || '')) && normRut_(f[1]) !== usuario.rutNorm)
+    .map(f => String(f[0]).trim()).filter(String).sort();
+}
+
+/** El operador eligió al supervisor y compartió el link: se anota en la columna "Enviado a". */
+function enviado(usuario, codigo, nombre) {
+  const n = String(nombre || '').trim();
+  if (supervisores(usuario).indexOf(n) < 0) throw new Error('Supervisor no válido');
+  const reg = buscarPorCodigo_(codigo);
+  encabezadosFirma_(reg.hoja);
+  reg.hoja.getRange(reg.fila, C_ENVIADO).setValue(n);
+  return true;
+}
+
+/* ================= Informe semanal para jefatura =================
+   Lunes 07:00 (activarInformeSemanal): PDF de la semana anterior (lunes a domingo) a Drive "Informes/" y por correo
+   a la propiedad CORREO_INFORME (correos separados por coma; si no existe, CORREO_AVISO o la cuenta del script).
+   informeAhora(): genera el de la semana pasada en el momento, para probar. */
+
+function activarInformeSemanal() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'informeSemanal').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('informeSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).create();
+  Logger.log('Listo: el informe saldrá todos los lunes a las 07:00.');
+}
+
+function informeAhora() { informeSemanal(); }
+
+function informeSemanal() {
+  const tz = Session.getScriptTimeZone(), hoy = new Date();
+  const lunes = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - ((hoy.getDay() + 6) % 7) - 7);
+  const domingo = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 6);
+  const inf = calcInforme_(datosInforme_(), lunes, domingo, hoy);
+  const nombre = 'Informe check list ' + Utilities.formatDate(lunes, tz, 'yyyy-MM-dd') + ' al ' + Utilities.formatDate(domingo, tz, 'yyyy-MM-dd') + '.pdf';
+  const pdf = Utilities.newBlob(htmlInforme_(inf), 'text/html', 'informe.html').getAs('application/pdf').setName(nombre);
+  const archivo = obtenerCarpeta_(raiz_(), 'Informes').createFile(pdf);
+  const props = PropertiesService.getScriptProperties();
+  const para = props.getProperty('CORREO_INFORME') || props.getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail();
+  MailApp.sendEmail({ to: para, subject: 'Informe semanal check list equipos · ' + inf.periodo,
+    body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
+  return archivo.getUrl();
+}
+
+/** Lee Usuarios, Equipos y las pestañas de registro (solo las columnas que usa el informe). */
+function datosInforme_() {
+  const ss = ss_(), tz = Session.getScriptTimeZone();
+  const txt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'dd-MM-yyyy') : String(v == null ? '' : v).trim();
+  const usuarios = hoja_('Usuarios').getDataRange().getValues().slice(1)
+    .map(f => ({ nombre: String(f[0]).trim(), rut: String(f[1]).trim(), activo: esSi_(f[3]), rol: String(f[5] || 'Operador').trim() }));
+  const equipos = hoja_('Equipos').getDataRange().getValues().slice(1).filter(f => String(f[0]).trim())
+    .map(f => ({ id: String(f[0]).trim(), tipo: String(f[1]).trim(), patente: String(f[2]).trim(), activo: f[12] === '' || esSi_(f[12]) }));
+  const registros = [];
+  Object.keys(TIPOS).forEach(k => {
+    const h = ss.getSheetByName(TIPOS[k].hoja);
+    if (!h || h.getLastRow() < 2) return;
+    h.getRange(2, 1, h.getLastRow() - 1, C_ENVIADO).getValues().forEach(f => {
+      if (!f[0]) return;
+      registros.push({ tipo: TIPOS[k].hoja, fecha: txt(f[0]), hora: txt(f[1]).replace(/^(\d{1,2}:\d{2}).*/, '$1'), equipo: txt(f[3]),
+        patente: txt(f[4]), operador: txt(f[5]), rut: txt(f[6]), resultado: txt(f[10]), estado: txt(f[C_ESTADO - 1]),
+        supervisor: txt(f[C_SUP - 1]), enviadoA: txt(f[C_ENVIADO - 1]) });
+    });
+  });
+  return { usuarios: usuarios, equipos: equipos, registros: registros };
+}
+
+/** Cálculos del informe (sin acceso al Sheet: se puede probar fuera de Apps Script). */
+function calcInforme_(d, desde, hasta, hoy) {
+  const dia = s => { const m = String(s).match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+  const clave = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dd = x => ('0' + x.getDate()).slice(-2) + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + x.getFullYear();
+  const nr = r => String(r).replace(/[^0-9kK]/g, '').toUpperCase();
+  const dias = []; for (let x = new Date(desde); clave(x) <= clave(hasta); x.setDate(x.getDate() + 1)) dias.push(new Date(x));
+  // sin duplicados (mismo equipo, fecha, hora y operador guardado dos veces)
+  const vistos = {}, regs = d.registros.map(r => Object.assign({}, r, { d: dia(r.fecha) })).filter(r => r.d)
+    .filter(r => { const k = [r.equipo, r.fecha, r.hora, nr(r.rut)].join('|'); if (vistos[k]) return false; vistos[k] = 1; return true; });
+  const semana = regs.filter(r => clave(r.d) >= clave(desde) && clave(r.d) <= clave(hasta));
+  const noApto = r => /NO APTO/i.test(r.resultado);
+  const firmado = r => /firmado/i.test(r.estado);
+  const pendiente = r => /pendiente/i.test(r.estado);
+  const antig = r => Math.round((clave(hoy) - clave(r.d)) / 864e5);
+
+  const equipos = d.equipos.filter(e => e.activo).map(e => {
+    const porDia = dias.map(x => semana.filter(r => r.equipo === e.id && clave(r.d) === clave(x)));
+    return { id: e.id, tipo: e.tipo, patente: e.patente, porDia: porDia.map(l => ({ n: l.length, noApto: l.some(noApto) })),
+             diasCon: porDia.filter(l => l.length).length };
+  });
+  const personas = d.usuarios.filter(u => u.activo).map(u => {
+    const mis = semana.filter(r => nr(r.rut) === nr(u.rut)), todos = regs.filter(r => nr(r.rut) === nr(u.rut));
+    const ult = todos.reduce((a, r) => !a || r.d > a ? r.d : a, null);
+    return { nombre: u.nombre, rol: /supervisor/i.test(u.rol) ? 'Supervisor' : 'Operador', n: mis.length,
+             dias: Object.keys(mis.reduce((o, r) => (o[r.fecha] = 1, o), {})).length,
+             noApto: mis.filter(noApto).length, ultimo: ult ? dd(ult) : '—' };
+  }).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre));
+
+  // firmas: pendientes acumuladas (a la fecha del informe), por supervisor al que se envió
+  const pend = regs.filter(pendiente).map(r => Object.assign(r, { dias: antig(r), a: r.enviadoA || 'Sin destinatario registrado' }))
+    .sort((a, b) => b.dias - a.dias);
+  const porSup = {};
+  pend.forEach(r => { const s = porSup[r.a] || (porSup[r.a] = { sup: r.a, n: 0, max: 0, noApto: 0 }); s.n++; s.max = Math.max(s.max, r.dias); if (noApto(r)) s.noApto++; });
+  const firmas = {};
+  semana.filter(firmado).forEach(r => { const s = r.supervisor || '—', f = firmas[s] || (firmas[s] = { sup: s, propios: 0, otros: 0 });
+    if (/mismo/i.test(r.estado)) f.propios++; else f.otros++; });
+
+  // NO APTO de la semana, con repetición por equipo
+  const na = semana.filter(noApto).sort((a, b) => a.d - b.d || a.hora.localeCompare(b.hora));
+  const rep = {}; na.forEach(r => rep[r.equipo] = (rep[r.equipo] || 0) + 1);
+
+  const semFirm = semana.filter(firmado).length, semReq = semana.filter(r => r.estado).length;
+  const sinCL = personas.filter(p => !p.n);
+  const eqSin = equipos.filter(e => !e.diasCon);
+  const inf = {
+    periodo: dd(desde) + ' al ' + dd(hasta), generado: dd(hoy),
+    dias: dias.map(x => ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'][(x.getDay() + 6) % 7] + ' ' + ('0' + x.getDate()).slice(-2)),
+    kpi: { total: semana.length, personas: personas.filter(p => p.n).length, activos: personas.length,
+           equiposCon: equipos.filter(e => e.diasCon).length, equipos: equipos.length, noApto: na.length,
+           pendientes: pend.length, pctFirm: semReq ? Math.round(semFirm * 100 / semReq) : null },
+    equipos: equipos, personas: personas, pendientes: pend, porSup: Object.keys(porSup).map(k => porSup[k]).sort((a, b) => b.n - a.n),
+    firmas: Object.keys(firmas).map(k => firmas[k]).sort((a, b) => (b.otros + b.propios) - (a.otros + a.propios)),
+    noApto: na.map(r => ({ fecha: r.fecha, hora: r.hora, equipo: r.equipo, patente: r.patente, operador: r.operador,
+                           motivo: r.resultado.replace(/^NO APTO\s*—\s*/i, ''), veces: rep[r.equipo], estado: r.estado || '—' }))
+  };
+  const repetidos = Object.keys(rep).filter(k => rep[k] > 1);
+  inf.resumen = [
+    'Semana ' + inf.periodo + ': ' + inf.kpi.total + ' check list de ' + inf.kpi.personas + ' de ' + inf.kpi.activos + ' usuarios activos; '
+      + inf.kpi.equiposCon + ' de ' + inf.kpi.equipos + ' equipos con al menos un check list.',
+    sinCL.length ? 'Sin check list en la semana: ' + sinCL.map(p => p.nombre).join(', ') + '.' : 'Todos los usuarios activos registraron check list.',
+    eqSin.length ? 'Equipos sin check list en la semana: ' + eqSin.map(e => e.id).join(', ') + '.' : '',
+    'Firmas pendientes a la fecha: ' + pend.length + (pend.length ? ' (la más antigua con ' + pend[0].dias + ' días)' : '') + '.'
+      + (inf.kpi.pctFirm != null ? ' Firmados de la semana: ' + inf.kpi.pctFirm + ' %.' : ''),
+    na.length ? 'Resultados NO APTO: ' + na.length + (repetidos.length ? '; repetidos en ' + repetidos.join(', ') + ' (equipo con falla informada varios días).' : '.') : 'Sin resultados NO APTO.'
+  ].filter(String);
+  return inf;
+}
+
+/** HTML del informe (tablas simples: Apps Script lo convierte a PDF). */
+function htmlInforme_(inf) {
+  const e = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const G = '#54565A', O = '#FA8600', T = '#1C0F01';
+  const th = l => '<tr>' + l.map((x, i) => '<th style="background:' + T + ';color:#fff;font-size:8.5px;text-transform:uppercase;letter-spacing:.3px;padding:5px 6px;text-align:' + (i && /^(n|#|\d)/i.test(x) ? 'right' : 'left') + '">' + e(x) + '</th>').join('') + '</tr>';
+  const td = (x, st) => '<td style="padding:4px 6px;border-bottom:1px solid #E0E0E0;font-size:10px;' + (st || '') + '">' + x + '</td>';
+  const tabla = (cab, filas, vacio) => filas.length
+    ? '<table style="width:100%;border-collapse:collapse;margin-top:6px">' + th(cab) + filas.map((f, i) => '<tr style="background:' + (i % 2 ? '#F5F5F5' : '#fff') + '">' + f + '</tr>').join('') + '</table>'
+    : '<p style="font-size:10px;color:#666;margin:6px 0">' + vacio + '</p>';
+  const h2 = (n, t) => '<h2 style="page-break-after:avoid;break-after:avoid;font-size:13px;color:' + G + ';margin:18px 0 2px;border-left:4px solid ' + O + ';padding-left:7px">' + n + '. ' + e(t) + '.</h2>';
+  const badge = (t, c) => '<span style="background:' + c + ';color:#fff;font-size:8.5px;font-weight:bold;padding:1px 5px">' + t + '</span>';
+  const R = '#B3261E', V = '#2E7D32', A = '#FCAF00';
+  const k = inf.kpi;
+  const kpis = [[k.total, 'Check list realizados'], [k.personas + ' / ' + k.activos, 'Usuarios con check list'],
+    [k.equiposCon + ' / ' + k.equipos, 'Equipos con check list'], [k.noApto, 'Resultados NO APTO'], [k.pendientes, 'Firmas pendientes (total)'],
+    [k.pctFirm == null ? '—' : k.pctFirm + ' %', 'Firmados de la semana']];
+
+  let h = '<html><head><meta charset="utf-8"><style>@page{size:A4;margin:14mm 12mm}body{font-family:Montserrat,Arial,sans-serif;color:' + G + '}</style></head><body>';
+  h += '<table style="width:100%;border-collapse:collapse"><tr><td style="width:150px"><img src="' + LOGO_INFORME + '" style="width:140px"></td>'
+     + '<td style="text-align:right"><div style="font-size:20px;font-weight:900;font-style:italic;color:' + G + '">INFORME SEMANAL CHECK LIST EQUIPOS</div>'
+     + '<div style="font-size:10px;color:#666;margin-top:3px">Semana ' + e(inf.periodo) + ' · Generado el ' + e(inf.generado) + '</div></td></tr></table>';
+  h += '<div style="height:4px;background:' + O + ';margin:8px 0 10px"></div>';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:10px">' + [['Faena', 'DMH', 'Cliente', 'Finning'], ['Área', 'Equipos y vehículos', 'Período', inf.periodo]]
+       .map(r => '<tr>' + r.map((x, i) => '<td style="border:1px solid #D0D0D0;padding:4px 7px;' + (i % 2 ? 'font-weight:bold' : 'background:#F5F5F5;color:#666;font-size:8.5px;text-transform:uppercase;width:16%') + '">' + e(x) + '</td>').join('') + '</tr>').join('') + '</table>';
+  h += '<table style="width:100%;border-collapse:separate;border-spacing:5px 0;margin:10px -5px 0"><tr>' + kpis.map(x =>
+       '<td style="border:1px solid #E0E0E0;border-top:3px solid ' + O + ';padding:7px 6px;vertical-align:top"><div style="font-size:18px;font-weight:bold;color:' + G + '">' + e(x[0]) + '</div><div style="font-size:7.5px;color:#666;text-transform:uppercase">' + e(x[1]) + '</div></td>').join('') + '</tr></table>';
+  h += h2(1, 'Resumen ejecutivo') + '<ul style="margin:4px 0 0 16px;padding:0;font-size:10.5px;line-height:1.5">' + inf.resumen.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>';
+
+  h += h2(2, 'Cumplimiento por equipo') + '<div style="font-size:9px;color:#666">Cantidad de check list por día. — = sin check list; rojo = hubo resultado NO APTO.</div>';
+  h += tabla(['Equipo', 'Tipo'].concat(inf.dias, ['Días']), inf.equipos.map(q => td('<b>' + e(q.id) + '</b>' + (q.patente ? ' · ' + e(q.patente) : '')) + td(e(q.tipo))
+       + q.porDia.map(x => td(x.n ? (x.noApto ? badge(x.n, R) : '<b>' + x.n + '</b>') : '<span style="color:#B0B0B0">—</span>', 'text-align:center')).join('')
+       + td(q.diasCon ? q.diasCon + ' / 7' : badge('0 / 7', R), 'text-align:right')), 'No hay equipos activos.');
+
+  h += h2(3, 'Check list por persona') + '<div style="font-size:9px;color:#666">Usuarios activos. Turno 7x7: quien estuvo de descanso toda la semana aparece en 0; validar contra la programación de turnos.</div>';
+  h += tabla(['Nombre', 'Rol', 'N° check list', 'Días con check list', 'NO APTO', 'Último check list'], inf.personas.map(p => td(e(p.nombre)) + td(e(p.rol))
+       + td(p.n ? '<b>' + p.n + '</b>' : badge('Sin check list', R), 'text-align:right') + td(p.dias, 'text-align:right') + td(p.noApto || '', 'text-align:right') + td(e(p.ultimo))), 'Sin usuarios activos.');
+
+  h += h2(4, 'Firmas de supervisor') + '<div style="font-size:9px;color:#666">Pendientes acumuladas a la fecha del informe, según el supervisor al que el operador envió el link. "Sin destinatario registrado": check list anteriores a este control o que no se enviaron.</div>';
+  h += tabla(['Enviado a', 'N° pendientes', 'Más antigua (días)', 'Pendientes NO APTO'], inf.porSup.map(s => td('<b>' + e(s.sup) + '</b>') + td(s.n, 'text-align:right')
+       + td(s.max > 7 ? badge(s.max, R) : s.max > 2 ? badge(s.max, A) : s.max, 'text-align:right') + td(s.noApto || '', 'text-align:right')), 'No hay firmas pendientes.');
+  h += '<div style="font-size:10.5px;font-weight:bold;margin-top:10px">Firmas realizadas en la semana</div>';
+  h += tabla(['Supervisor', 'Firmó a operadores', 'Propios (soy el supervisor)'], inf.firmas.map(f => td(e(f.sup)) + td(f.otros, 'text-align:right') + td(f.propios, 'text-align:right')), 'Ninguna firma en la semana.');
+  if (inf.pendientes.length) {
+    h += '<div style="font-size:10.5px;font-weight:bold;margin-top:10px">Detalle de pendientes (más antiguas primero)</div>';
+    h += tabla(['Fecha', 'Equipo', 'Operador', 'Resultado', 'Días', 'Enviado a'], inf.pendientes.map(r => td(e(r.fecha) + ' ' + e(r.hora)) + td(e(r.equipo))
+         + td(e(r.operador)) + td(/NO APTO/i.test(r.resultado) ? badge('NO APTO', R) : badge('APTO', V)) + td(r.dias, 'text-align:right') + td(e(r.a))), '');
+  }
+
+  h += h2(5, 'Resultados NO APTO de la semana') + '<div style="font-size:9px;color:#666">Un equipo con NO APTO no debe operar hasta corregir la falla. Repetido = el mismo equipo informó NO APTO más de una vez en la semana.</div>';
+  h += tabla(['Fecha', 'Equipo', 'Operador', 'Motivo', 'Firma', 'Veces'], inf.noApto.map(r => td(e(r.fecha) + ' ' + e(r.hora)) + td(e(r.equipo)) + td(e(r.operador))
+       + td(e(r.motivo)) + td(e(r.estado)) + td(r.veces > 1 ? badge(r.veces, R) : r.veces, 'text-align:right')), 'Sin resultados NO APTO en la semana.');
+
+  h += h2(6, 'Acciones sugeridas') + '<table style="width:100%;border-collapse:collapse;margin-top:6px">' + th(['Situación', 'Acción', 'Responsable']) + [
+       ['Usuarios activos sin check list', 'Confirmar turno; si operó equipo, exigir check list antes de operar', 'Supervisor de turno'],
+       ['Firmas pendientes con más de 2 días', 'Revisar y firmar desde el link recibido por WhatsApp', 'Supervisor indicado'],
+       ['Equipo con NO APTO repetido', 'Detener el equipo y generar OT de reparación; verificar que no siga operando', 'Supervisor / Mantención']]
+       .map((r, i) => '<tr style="background:' + (i % 2 ? '#F5F5F5' : '#fff') + '">' + r.map(x => td(e(x))).join('') + '</tr>').join('') + '</table>';
+  h += '<div style="margin-top:18px;background:#F5F5F5;padding:6px 8px;font-size:8.5px;color:#666">MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl · Informe generado automáticamente desde la app Check list equipos</div>';
+  return h + '</body></html>';
+}
+
+const LOGO_INFORME = 'data:image/png;base64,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';

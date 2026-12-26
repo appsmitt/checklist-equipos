@@ -549,6 +549,17 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
   </div>
 </div>
 
+<div class="modal" id="mSup" role="dialog" aria-modal="true" aria-labelledby="mSupT">
+  <div class="sheet-m">
+    <h3 id="mSupT">Enviar a supervisor</h3>
+    <p class="hint" style="margin:0">Elige a quién le envías el check list para firmar. Queda registrado en el informe semanal.</p>
+    <label class="f">Supervisor<select id="supSel"></select></label>
+    <div id="supErr"></div>
+    <button class="btn wide" id="supGo">Enviar por WhatsApp</button>
+    <button class="link" id="supCancel" style="display:block;margin:8px auto 0">Cancelar</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 <div class="pg" id="pg1" aria-hidden="true"></div>
 <div class="pg" id="pg2" aria-hidden="true"></div>
@@ -1082,18 +1093,34 @@ async function upload(){
   try{const r=await run("guardar",out.payload);
     st.className="drive ok";st.textContent="Guardado en Drive: "+r.carpeta+(out.payload.autofirma?" · firmado también como supervisor":"");
     D.saved=true;saveDraft();refreshEquipos();
-    out.codigo=r.codigo||"";$("sendSupRow").hidden=!out.codigo;
+    out.codigo=r.codigo||"";$("sendSupRow").hidden=!out.codigo;if(out.codigo&&!SUPS)cargarSups();
   }catch(e){st.className="drive bad";st.textContent="No se pudo guardar en Drive"+(/no encontrado|desconocido/.test(e.message)?" ("+e.message+")":". Revisa la señal y reintenta.");$("driveRetry").hidden=false;}
 }
 $("genBtn").addEventListener("click",generate);
-$("sendSup").addEventListener("click",async()=>{
-  if(!out||!out.codigo)return;
+let SUPS=null;
+async function cargarSups(){try{SUPS=await run("supervisores");}catch(e){SUPS=null;}return SUPS;}
+function compartirFirma(){
   const p=out.payload,eq=S.equipos.find(e=>e.id===p.equipoId)||{},T=TIPOS[p.tipo];
   const url=location.origin+location.pathname+"?firmar="+out.codigo;
   const txt="Check list "+T.nombre+" "+(eq.patente||p.equipoId)+" del "+fmtD(p.fecha)+" "+p.hora+" ("+p.resultado.split(" — ")[0]+"), de "+S.user.nombre+". Para firmar como supervisor:";
-  try{if(navigator.share){await navigator.share({title:"Firma de check list",text:txt,url:url});return;}}catch(e){if(e.name==="AbortError")return;}
+  if(navigator.share){navigator.share({title:"Firma de check list",text:txt,url:url}).catch(()=>{});return;}
   window.open("https://wa.me/?text="+encodeURIComponent(txt+" "+url),"_blank");
+}
+$("sendSup").addEventListener("click",async()=>{
+  if(!out||!out.codigo)return;
+  const b=$("sendSup");b.disabled=true;
+  const l=SUPS||await cargarSups();b.disabled=false;
+  if(!l||!l.length){compartirFirma();return;} // sin lista (sin señal): se comparte igual
+  $("supSel").innerHTML=`<option value="">Selecciona…</option>`+l.map(n=>`<option${n===S.supPref?" selected":""}>${esc(n)}</option>`).join("");
+  errBox("supErr","");$("mSup").classList.add("open");
 });
+$("supGo").addEventListener("click",()=>{
+  const n=$("supSel").value;if(!n){errBox("supErr","Elige el supervisor.");return;}
+  S.supPref=n;save();$("mSup").classList.remove("open");
+  compartirFirma(); // primero compartir (el celular exige que sea al tocar el botón)
+  run("enviado",out.codigo,n).catch(()=>{});
+});
+$("supCancel").addEventListener("click",()=>$("mSup").classList.remove("open"));
 $("retryBtn").addEventListener("click",()=>out&&upload());
 $("prevBack").addEventListener("click",()=>$("mPrev").classList.remove("open"));
 $("newChk").addEventListener("click",()=>{
@@ -1306,7 +1333,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-23d";
+const APP_VER="2026-12-26a";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

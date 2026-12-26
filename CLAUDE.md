@@ -40,7 +40,7 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo.
 - Registros: `Camioneta`, `Grúa horquilla`, `Retroexcavadora`, `Camión pluma`, `Camión de Transporte` (una fila por check list;
   la pestaña de un tipo nuevo se crea sola al primer guardado).
-  Columnas S–V: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma.
+  Columnas S–W: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma | Enviado a.
 - `Historial equipos`: cambios de fechas y altas de equipos hechos desde la app (con quién y cuándo).
 - `Registro`: historial antiguo de camioneta (antes de la v2).
 - Propiedades del script: `HOJA_ID`, `CARPETA_ID`, `SAL` (no borrar `SAL`: invalida todos los PIN).
@@ -74,6 +74,13 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
 - Códigos de formato: Camioneta CHL-VEH-MITT-SGI-01 (Versión 08-2025, Rev. N°04); Camión pluma CH-EM-MITT-SGI-001
   (Rev. 08-2020, Versión 00, lista reducida ~29 ítems); Fatiga Rev. 00. Grúa horquilla (24 ítems) y Retroexcavadora
   (33 ítems agrupados) y Camión de Transporte (34 ítems, km, propuesta propia) no tienen código oficial: pendiente que Prevención lo asigne.
+
+## Informe semanal (jefatura)
+- `informeSemanal()` en Codigo.gs: PDF de la semana anterior (lunes a domingo) → Drive `Informes/` + correo a la propiedad
+  `CORREO_INFORME` (varios separados por coma; si no, `CORREO_AVISO` o apps@). Disparador: ejecutar `activarInformeSemanal()` una vez
+  (lunes 07:00). `informeAhora()` para probar. Contenido: KPIs, cumplimiento equipo×día, check list por persona (0 = sin check list;
+  ojo turno 7x7), firmas pendientes acumuladas por supervisor ("Enviado a"), firmas hechas, NO APTO y repetidos, acciones.
+- "Enviar a supervisor" obliga a elegir el supervisor (lista de Rol Supervisor activos, recuerda el último) y lo anota en `Enviado a`.
 
 ## Pendientes
 - Cargar todos los equipos y usuarios en el Sheet.
