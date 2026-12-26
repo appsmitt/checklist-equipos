@@ -77,8 +77,9 @@ y `Certificados/` (fotos de certificados al actualizar fechas). Solo PDF en Driv
 
 ## Informe semanal (jefatura)
 - Semana martes a lunes, sale el lunes 18:00 a `CORREOS_INFORME` (denny.torrelio@, Javiera.torrelio@, administrador.dmh@mitt.cl;
-  la propiedad `CORREO_INFORME` lo reemplaza si existe). Contenido: KPIs, cumplimiento equipo×día, check list por persona
-  (0 = sin check list; ojo turno 7x7), firmas pendientes acumuladas por supervisor ("Enviado a"), firmas hechas, NO APTO, acciones.
+  la propiedad `CORREO_INFORME` lo reemplaza si existe). Enfoque mantención (1 página): por equipo última lectura, uso semanal,
+  próxima mantención, faltante y semanas al ritmo actual (umbral próxima 1.500 km / 100 h), días con check list y estado;
+  fallas reportadas (ítems M + observaciones, agrupadas, repetidas); documentos vencidos o por vencer (30 días).
 - PDF con Chrome en GitHub Actions (`.github/workflows/informe.yml` + `informe/generar.mjs`): pide `informeHtml` al Apps Script,
   imprime y devuelve con `informeGuardar` → Drive `Informes/` + correo. Clave compartida: propiedad del script `INFORME_TOKEN`
   = secret de GitHub `INFORME_TOKEN`. Prueba manual: Actions → "Informe semanal check list" → Run workflow (prueba = solo a CORREO_AVISO,

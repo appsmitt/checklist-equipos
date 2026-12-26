@@ -749,7 +749,7 @@ function enviarInforme_(p, pdf, prueba) {
     const carpeta = obtenerCarpeta_(raiz_(), 'Informes');
     const archivo = (prueba ? obtenerCarpeta_(carpeta, 'Pruebas') : carpeta).createFile(pdf);
     MailApp.sendEmail({ to: prueba ? (props.getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail()) : (props.getProperty('CORREO_INFORME') || CORREOS_INFORME),
-      subject: (prueba ? '[PRUEBA] ' : '') + 'Informe semanal check list equipos · ' + inf.periodo,
+      subject: (prueba ? '[PRUEBA] ' : '') + 'Mantención y horómetros de equipos · semana ' + inf.periodo,
       body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
     if (!prueba) props.setProperty('INFORME_ENVIADO', p.clave);
     return archivo.getUrl();
@@ -772,155 +772,142 @@ function informeAhora() {
   Logger.log('PDF (versión Google, sin enviar correo): ' + archivo.getUrl());
 }
 
-/** Lee Usuarios, Equipos y las pestañas de registro (solo las columnas que usa el informe). */
+/** Lee Equipos y las pestañas de registro (solo las columnas que usa el informe). */
 function datosInforme_() {
   const ss = ss_(), tz = Session.getScriptTimeZone();
   const txt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'dd-MM-yyyy') : String(v == null ? '' : v).trim();
-  const usuarios = hoja_('Usuarios').getDataRange().getValues().slice(1)
-    .map(f => ({ nombre: String(f[0]).trim(), rut: String(f[1]).trim(), activo: esSi_(f[3]), rol: String(f[5] || 'Operador').trim() }));
   const equipos = hoja_('Equipos').getDataRange().getValues().slice(1).filter(f => String(f[0]).trim())
-    .map(f => ({ id: String(f[0]).trim(), tipo: String(f[1]).trim(), patente: String(f[2]).trim(), activo: f[12] === '' || esSi_(f[12]) }));
+    .map(f => ({ id: String(f[0]).trim(), tipo: String(f[1]).trim(), patente: String(f[2]).trim(),
+                 medidor: /h/i.test(String(f[7])) ? 'h' : 'km', revTec: txt(f[8]), permiso: txt(f[9]), soap: txt(f[10]),
+                 proxMant: numero_(f[11]), activo: f[12] === '' || esSi_(f[12]) }));
   const registros = [];
   Object.keys(TIPOS).forEach(k => {
     const h = ss.getSheetByName(TIPOS[k].hoja);
     if (!h || h.getLastRow() < 2) return;
-    h.getRange(2, 1, h.getLastRow() - 1, C_ENVIADO).getValues().forEach(f => {
+    h.getRange(2, 1, h.getLastRow() - 1, 14).getValues().forEach(f => {
       if (!f[0]) return;
-      registros.push({ tipo: TIPOS[k].hoja, fecha: txt(f[0]), hora: txt(f[1]).replace(/^(\d{1,2}:\d{2}).*/, '$1'), equipo: txt(f[3]),
-        patente: txt(f[4]), operador: txt(f[5]), rut: txt(f[6]), resultado: txt(f[10]), estado: txt(f[C_ESTADO - 1]),
-        supervisor: txt(f[C_SUP - 1]), enviadoA: txt(f[C_ENVIADO - 1]) });
+      registros.push({ fecha: txt(f[0]), hora: txt(f[1]).replace(/^(\d{1,2}:\d{2}).*/, '$1'), equipo: txt(f[3]),
+        operador: txt(f[5]), lectura: numero_(f[7]), resultado: txt(f[10]), itemsM: txt(f[11]), obs: txt(f[12]), alerta: txt(f[13]) });
     });
   });
-  return { usuarios: usuarios, equipos: equipos, registros: registros };
+  return { equipos: equipos, registros: registros };
 }
 
-/** Cálculos del informe (sin acceso al Sheet: se puede probar fuera de Apps Script). */
+/** Cálculos del informe de mantención (sin acceso al Sheet: se puede probar fuera de Apps Script). */
 function calcInforme_(d, desde, hasta, hoy) {
   const dia = s => { const m = String(s).match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
   const clave = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dd = x => ('0' + x.getDate()).slice(-2) + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + x.getFullYear();
-  const nr = r => String(r).replace(/[^0-9kK]/g, '').toUpperCase();
-  const dias = []; for (let x = new Date(desde); clave(x) <= clave(hasta); x.setDate(x.getDate() + 1)) dias.push(new Date(x));
-  // sin duplicados (mismo equipo, fecha, hora y operador guardado dos veces)
-  const vistos = {}, regs = d.registros.map(r => Object.assign({}, r, { d: dia(r.fecha) })).filter(r => r.d)
-    .filter(r => { const k = [r.equipo, r.fecha, r.hora, nr(r.rut)].join('|'); if (vistos[k]) return false; vistos[k] = 1; return true; });
-  const semana = regs.filter(r => clave(r.d) >= clave(desde) && clave(r.d) <= clave(hasta));
-  const noApto = r => /NO APTO/i.test(r.resultado);
-  const firmado = r => /firmado/i.test(r.estado);
-  const pendiente = r => /pendiente/i.test(r.estado);
-  const antig = r => Math.round((clave(hoy) - clave(r.d)) / 864e5);
+  const enSem = r => clave(r.d) >= clave(desde) && clave(r.d) <= clave(hasta);
+  const regs = d.registros.map(r => Object.assign({}, r, { d: dia(r.fecha) })).filter(r => r.d && clave(r.d) <= clave(hasta))
+    .sort((a, b) => a.d - b.d || String(a.hora).localeCompare(String(b.hora), undefined, { numeric: true }));
+  const UMBRAL = { km: 1500, h: 100 }, DOCS = 30;
+  const trivial = /^(sin observaci[oó]n(es)?|todo bien|ok|bien|n\/?a|-|ninguna?)\.?$/i;
 
   const equipos = d.equipos.filter(e => e.activo).map(e => {
-    const porDia = dias.map(x => semana.filter(r => r.equipo === e.id && clave(r.d) === clave(x)));
-    return { id: e.id, tipo: e.tipo, patente: e.patente, porDia: porDia.map(l => ({ n: l.length, noApto: l.some(noApto) })),
-             diasCon: porDia.filter(l => l.length).length };
+    const mis = regs.filter(r => r.equipo === e.id && r.lectura != null), sem = mis.filter(enSem), antes = mis.filter(r => clave(r.d) < clave(desde));
+    const ult = mis[mis.length - 1];
+    const base = antes.length ? antes[antes.length - 1].lectura : (sem.length > 1 ? sem[0].lectura : null);
+    const uso = sem.length && base != null ? Math.max(0, sem[sem.length - 1].lectura - base) : null;
+    const falta = e.proxMant != null && ult ? e.proxMant - ult.lectura : null;
+    const diasCL = Object.keys(regs.filter(r => r.equipo === e.id && enSem(r)).reduce((o, r) => (o[r.fecha] = 1, o), {})).length;
+    const noApto = regs.some(r => r.equipo === e.id && enSem(r) && /NO APTO/i.test(r.resultado));
+    let estado = 'OK', nivel = 0;
+    if (falta != null && falta <= 0) { estado = 'MANTENCIÓN VENCIDA'; nivel = 3; }
+    else if (noApto) { estado = 'NO APTO'; nivel = 3; }
+    else if (falta != null && falta <= UMBRAL[e.medidor]) { estado = 'MANTENCIÓN PRÓXIMA'; nivel = 2; }
+    else if (!diasCL) { estado = 'SIN CHECK LIST'; nivel = 1; }
+    else if (e.proxMant == null) { estado = 'SIN PLAN MANT.'; nivel = 1; }
+    return { id: e.id, tipo: e.tipo, patente: e.patente, u: e.medidor, ult: ult ? ult.lectura : null, ultF: ult ? ult.fecha : '—',
+             uso: uso, prox: e.proxMant, falta: falta, semanas: falta > 0 && uso > 0 ? Math.round(falta / uso) : null,
+             diasCL: diasCL, estado: estado, nivel: nivel,
+             alertas: sem.filter(r => r.alerta).length };
+  }).sort((a, b) => b.nivel - a.nivel || a.id.localeCompare(b.id));
+
+  // fallas reportadas en la semana: ítems en M y observaciones, agrupadas por equipo y texto
+  const fallas = {};
+  regs.filter(enSem).forEach(r => {
+    const partes = String(r.obs || '').split(/\s*\|\s*|\n+/).map(x => x.replace(/^Ítem\s*\d+\s*\(([^)]+)\):\s*/i, '$1: ').trim()).filter(x => x && !trivial.test(x));
+    if (!partes.length && r.itemsM) partes.push(r.itemsM.replace(/^\d+\.\s*/, ''));
+    const vistas = {};
+    partes.forEach(t => { // un ítem en M se agrupa por su nombre (aunque cambie la descripción); el texto libre, por su contenido
+      const item = (t.match(/^([^:]{2,40}):\s/) || [])[1];
+      const k = r.equipo + '|' + (item || t).toLowerCase().replace(/[^a-záéíóúñ0-9]+/g, ' ').trim();
+      if (vistas[k]) return; vistas[k] = 1;
+      const f = fallas[k] || (fallas[k] = { equipo: r.equipo, texto: t, veces: 0, primera: r.fecha, ultima: r.fecha, noApto: false });
+      f.veces++; f.ultima = r.fecha; f.texto = t; if (/NO APTO/i.test(r.resultado)) f.noApto = true; });
   });
-  const personas = d.usuarios.filter(u => u.activo).map(u => {
-    const mis = semana.filter(r => nr(r.rut) === nr(u.rut)), todos = regs.filter(r => nr(r.rut) === nr(u.rut));
-    const ult = todos.reduce((a, r) => !a || r.d > a ? r.d : a, null);
-    return { nombre: u.nombre, rol: /supervisor/i.test(u.rol) ? 'Supervisor' : 'Operador', n: mis.length,
-             dias: Object.keys(mis.reduce((o, r) => (o[r.fecha] = 1, o), {})).length,
-             noApto: mis.filter(noApto).length, ultimo: ult ? dd(ult) : '—' };
-  }).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre));
 
-  // firmas: pendientes acumuladas (a la fecha del informe), por supervisor al que se envió
-  const pend = regs.filter(pendiente).map(r => Object.assign(r, { dias: antig(r), a: r.enviadoA || 'Sin destinatario registrado' }))
-    .sort((a, b) => b.dias - a.dias);
-  const porSup = {};
-  pend.forEach(r => { const s = porSup[r.a] || (porSup[r.a] = { sup: r.a, n: 0, max: 0, noApto: 0 }); s.n++; s.max = Math.max(s.max, r.dias); if (noApto(r)) s.noApto++; });
-  const firmas = {};
-  semana.filter(firmado).forEach(r => { const s = r.supervisor || '—', f = firmas[s] || (firmas[s] = { sup: s, propios: 0, otros: 0 });
-    if (/mismo/i.test(r.estado)) f.propios++; else f.otros++; });
+  // documentos vencidos o por vencer (30 días)
+  const docs = [];
+  d.equipos.filter(e => e.activo).forEach(e => [['Revisión técnica', e.revTec], ['Permiso de circulación', e.permiso], ['Seguro obligatorio', e.soap]]
+    .forEach(x => { const f = dia(x[1]); if (!f) return; const n = Math.round((clave(f) - clave(hoy)) / 864e5);
+      if (n <= DOCS) docs.push({ equipo: e.id, doc: x[0], vence: dd(f), dias: n }); }));
+  docs.sort((a, b) => a.dias - b.dias);
 
-  // NO APTO de la semana, con repetición por equipo
-  const na = semana.filter(noApto).sort((a, b) => a.d - b.d || a.hora.localeCompare(b.hora));
-  const rep = {}; na.forEach(r => rep[r.equipo] = (rep[r.equipo] || 0) + 1);
-
-  const semFirm = semana.filter(firmado).length, semReq = semana.filter(r => r.estado).length;
-  const sinCL = personas.filter(p => !p.n);
-  const eqSin = equipos.filter(e => !e.diasCon);
-  const inf = {
-    periodo: dd(desde) + ' al ' + dd(hasta), generado: dd(hoy),
-    dias: dias.map(x => ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'][(x.getDay() + 6) % 7] + ' ' + ('0' + x.getDate()).slice(-2)),
-    kpi: { total: semana.length, personas: personas.filter(p => p.n).length, activos: personas.length,
-           equiposCon: equipos.filter(e => e.diasCon).length, equipos: equipos.length, noApto: na.length,
-           pendientes: pend.length, pctFirm: semReq ? Math.round(semFirm * 100 / semReq) : null },
-    equipos: equipos, personas: personas, pendientes: pend, porSup: Object.keys(porSup).map(k => porSup[k]).sort((a, b) => b.n - a.n),
-    firmas: Object.keys(firmas).map(k => firmas[k]).sort((a, b) => (b.otros + b.propios) - (a.otros + a.propios)),
-    noApto: na.map(r => ({ fecha: r.fecha, hora: r.hora, equipo: r.equipo, patente: r.patente, operador: r.operador,
-                           motivo: r.resultado.replace(/^NO APTO\s*—\s*/i, ''), veces: rep[r.equipo], estado: r.estado || '—' }))
-  };
-  const repetidos = Object.keys(rep).filter(k => rep[k] > 1);
+  const n = k => equipos.filter(e => e.estado === k).length;
+  const fl = Object.keys(fallas).map(k => fallas[k]).sort((a, b) => b.veces - a.veces || a.equipo.localeCompare(b.equipo));
+  const fmt = (v, u) => v == null ? '—' : (u === 'h' ? v.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-CL')) + ' ' + u;
+  const inf = { periodo: dd(desde) + ' al ' + dd(hasta), generado: dd(hoy), equipos: equipos, fallas: fl, docs: docs, fmt: null,
+    kpi: { controlados: equipos.filter(e => e.diasCL).length, total: equipos.length, vencidas: n('MANTENCIÓN VENCIDA'),
+           proximas: n('MANTENCIÓN PRÓXIMA'), noApto: n('NO APTO'), fallas: Object.keys(fl.reduce((o, f) => (o[f.equipo] = 1, o), {})).length, docs: docs.length } };
+  const lista = (arr, f) => arr.map(f).join('; ');
   inf.resumen = [
-    'Semana ' + inf.periodo + ': ' + inf.kpi.total + ' check list de ' + inf.kpi.personas + ' de ' + inf.kpi.activos + ' usuarios activos; '
-      + inf.kpi.equiposCon + ' de ' + inf.kpi.equipos + ' equipos con al menos un check list.',
-    sinCL.length ? 'Sin check list en la semana: ' + sinCL.map(p => p.nombre).join(', ') + '.' : 'Todos los usuarios activos registraron check list.',
-    eqSin.length ? 'Equipos sin check list en la semana: ' + eqSin.map(e => e.id).join(', ') + '.' : '',
-    'Firmas pendientes a la fecha: ' + pend.length + (pend.length ? ' (la más antigua con ' + pend[0].dias + ' días)' : '') + '.'
-      + (inf.kpi.pctFirm != null ? ' Firmados de la semana: ' + inf.kpi.pctFirm + ' %.' : ''),
-    na.length ? 'Resultados NO APTO: ' + na.length + (repetidos.length ? '; repetidos en ' + repetidos.join(', ') + ' (equipo con falla informada varios días).' : '.') : 'Sin resultados NO APTO.'
+    'Semana ' + inf.periodo + ': ' + inf.kpi.controlados + ' de ' + inf.kpi.total + ' equipos con check list y lectura registrada.',
+    equipos.filter(e => e.nivel >= 2).length ? 'Atención: ' + lista(equipos.filter(e => e.nivel >= 2), e => e.id + ' ' + e.estado.toLowerCase() + (e.falta != null ? ' (faltan ' + fmt(e.falta, e.u) + ')' : '')) + '.' : 'Sin mantenciones vencidas ni próximas.',
+    fl.length ? 'Fallas reportadas: ' + lista(fl.slice(0, 4), f => f.equipo + ': ' + f.texto + (f.veces > 1 ? ' (' + f.veces + ' veces)' : '')) + (fl.length > 4 ? ' y ' + (fl.length - 4) + ' más' : '') + '.' : 'Sin fallas reportadas.',
+    equipos.filter(e => !e.diasCL).length ? 'Sin lectura en la semana: ' + equipos.filter(e => !e.diasCL).map(e => e.id).join(', ') + '.' : '',
+    docs.length ? 'Documentos: ' + lista(docs, x => x.equipo + ' ' + x.doc.toLowerCase() + (x.dias < 0 ? ' VENCIDO' : ' vence en ' + x.dias + ' días')) + '.' : ''
   ].filter(String);
   return inf;
 }
 
-/** HTML del informe (tablas simples: Apps Script lo convierte a PDF). */
+/** HTML del informe (una página, tablas simples). */
 function htmlInforme_(inf) {
   const e = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const G = '#54565A', O = '#FA8600', T = '#1C0F01';
-  const th = l => '<tr>' + l.map((x, i) => '<th style="background:' + T + ';color:#fff;font-size:8.5px;text-transform:uppercase;letter-spacing:.3px;padding:5px 6px;text-align:' + (i && /^(n|#|\d)/i.test(x) ? 'right' : 'left') + '">' + e(x) + '</th>').join('') + '</tr>';
-  const td = (x, st) => '<td style="padding:4px 6px;border-bottom:1px solid #E0E0E0;font-size:10px;' + (st || '') + '">' + x + '</td>';
+  const G = '#54565A', O = '#FA8600', T = '#1C0F01', R = '#B3261E', V = '#2E7D32', A = '#FCAF00';
+  const fmt = (v, u) => v == null ? '—' : (u === 'h' ? v.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(v).toLocaleString('es-CL')) + ' ' + u;
+  const th = l => '<tr>' + l.map((x, i) => '<th style="background:' + T + ';color:#fff;font-size:8px;text-transform:uppercase;letter-spacing:.3px;padding:5px 6px;text-align:' + (x.charAt(0) === '>' ? 'right' : 'left') + '">' + e(x.replace(/^>/, '')) + '</th>').join('') + '</tr>';
+  const td = (x, st) => '<td style="padding:4px 6px;border-bottom:1px solid #E0E0E0;font-size:9.5px;' + (st || '') + '">' + x + '</td>';
   const tabla = (cab, filas, vacio) => filas.length
-    ? '<table style="width:100%;border-collapse:collapse;margin-top:6px">' + th(cab) + filas.map((f, i) => '<tr style="background:' + (i % 2 ? '#F5F5F5' : '#fff') + '">' + f + '</tr>').join('') + '</table>'
-    : '<p style="font-size:10px;color:#666;margin:6px 0">' + vacio + '</p>';
-  const h2 = (n, t) => '<h2 style="page-break-after:avoid;break-after:avoid;font-size:13px;color:' + G + ';margin:18px 0 2px;border-left:4px solid ' + O + ';padding-left:7px">' + n + '. ' + e(t) + '.</h2>';
-  const badge = (t, c) => '<span style="background:' + c + ';color:#fff;font-size:8.5px;font-weight:bold;padding:1px 5px">' + t + '</span>';
-  const R = '#B3261E', V = '#2E7D32', A = '#FCAF00';
+    ? '<table style="width:100%;border-collapse:collapse;margin-top:5px">' + th(cab) + filas.map((f, i) => '<tr style="background:' + (i % 2 ? '#F5F5F5' : '#fff') + '">' + f + '</tr>').join('') + '</table>'
+    : '<p style="font-size:9.5px;color:#666;margin:5px 0">' + vacio + '</p>';
+  const h2 = (n, t) => '<h2 style="page-break-after:avoid;font-size:12px;color:' + G + ';margin:14px 0 2px;border-left:4px solid ' + O + ';padding-left:7px">' + n + '. ' + e(t) + '.</h2>';
+  const badge = (t, c, tx) => '<span style="background:' + c + ';color:' + (tx || '#fff') + ';font-size:8px;font-weight:bold;padding:1px 5px;white-space:nowrap">' + e(t) + '</span>';
+  const colEstado = { 'MANTENCIÓN VENCIDA': R, 'NO APTO': R, 'MANTENCIÓN PRÓXIMA': A, 'SIN CHECK LIST': '#666666', 'SIN PLAN MANT.': '#666666', 'OK': V };
   const k = inf.kpi;
-  const kpis = [[k.total, 'Check list realizados'], [k.personas + ' / ' + k.activos, 'Usuarios con check list'],
-    [k.equiposCon + ' / ' + k.equipos, 'Equipos con check list'], [k.noApto, 'Resultados NO APTO'], [k.pendientes, 'Firmas pendientes (total)'],
-    [k.pctFirm == null ? '—' : k.pctFirm + ' %', 'Firmados de la semana']];
+  const kpis = [[k.controlados + ' / ' + k.total, 'Equipos con lectura'], [k.vencidas, 'Mantenciones vencidas'], [k.proximas, 'Mantenciones próximas'],
+    [k.noApto, 'Equipos NO APTO'], [k.fallas, 'Equipos con fallas'], [k.docs, 'Documentos por vencer']];
 
   let h = '<html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;1,300;1,900&display=swap" rel="stylesheet"><style>body{font-family:Montserrat,Arial,sans-serif;color:' + G + '}</style></head><body>';
-  h += '<table style="width:100%;border-collapse:collapse"><tr><td style="width:150px"><img src="' + LOGO_INFORME + '" style="width:140px"></td>'
-     + '<td style="text-align:right"><div style="font-size:20px;font-weight:900;font-style:italic;color:' + G + '">INFORME SEMANAL CHECK LIST EQUIPOS</div>'
-     + '<div style="font-size:10px;color:#666;margin-top:3px">Semana ' + e(inf.periodo) + ' · Generado el ' + e(inf.generado) + '</div></td></tr></table>';
-  h += '<div style="height:4px;background:' + O + ';margin:8px 0 10px"></div>';
-  h += '<table style="width:100%;border-collapse:collapse;font-size:10px">' + [['Faena', 'DMH', 'Cliente', 'Finning'], ['Área', 'Equipos y vehículos', 'Período', inf.periodo]]
-       .map(r => '<tr>' + r.map((x, i) => '<td style="border:1px solid #D0D0D0;padding:4px 7px;' + (i % 2 ? 'font-weight:bold' : 'background:#F5F5F5;color:#666;font-size:8.5px;text-transform:uppercase;width:16%') + '">' + e(x) + '</td>').join('') + '</tr>').join('') + '</table>';
-  h += '<table style="width:100%;border-collapse:separate;border-spacing:5px 0;margin:10px -5px 0"><tr>' + kpis.map(x =>
-       '<td style="border:1px solid #E0E0E0;border-top:3px solid ' + O + ';padding:7px 6px;vertical-align:top"><div style="font-size:18px;font-weight:bold;color:' + G + '">' + e(x[0]) + '</div><div style="font-size:7.5px;color:#666;text-transform:uppercase">' + e(x[1]) + '</div></td>').join('') + '</tr></table>';
-  h += h2(1, 'Resumen ejecutivo') + '<ul style="margin:4px 0 0 16px;padding:0;font-size:10.5px;line-height:1.5">' + inf.resumen.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>';
+  h += '<table style="width:100%;border-collapse:collapse"><tr><td style="width:150px"><img src="' + LOGO_INFORME + '" style="width:130px"></td>'
+     + '<td style="text-align:right"><div style="font-size:18px;font-weight:900;font-style:italic;color:' + G + '">MANTENCIÓN Y HORÓMETROS DE EQUIPOS</div>'
+     + '<div style="font-size:9.5px;color:#666;margin-top:3px">Informe semanal · Faena DMH · Semana ' + e(inf.periodo) + ' · Generado el ' + e(inf.generado) + '</div></td></tr></table>';
+  h += '<div style="height:4px;background:' + O + ';margin:8px 0 8px"></div>';
+  h += '<table style="width:100%;border-collapse:separate;border-spacing:5px 0;margin:0 -5px"><tr>' + kpis.map(x =>
+       '<td style="border:1px solid #E0E0E0;border-top:3px solid ' + O + ';padding:6px;vertical-align:top"><div style="font-size:16px;font-weight:bold;color:' + G + '">' + e(x[0]) + '</div><div style="font-size:7px;color:#666;text-transform:uppercase">' + e(x[1]) + '</div></td>').join('') + '</tr></table>';
+  h += h2(1, 'Resumen') + '<ul style="margin:3px 0 0 16px;padding:0;font-size:10px;line-height:1.45">' + inf.resumen.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>';
 
-  h += h2(2, 'Cumplimiento por equipo') + '<div style="font-size:9px;color:#666">Cantidad de check list por día. — = sin check list; rojo = hubo resultado NO APTO.</div>';
-  h += tabla(['Equipo'].concat(inf.dias, ['Días']), inf.equipos.map(q => td('<b>' + e(q.id) + '</b><br><span style="color:#666;font-size:8.5px">' + e(q.tipo) + (q.patente ? ' · ' + e(q.patente) : '') + '</span>', 'white-space:nowrap')
-       + q.porDia.map(x => td(x.n ? (x.noApto ? badge(x.n, R) : '<b>' + x.n + '</b>') : '<span style="color:#B0B0B0">—</span>', 'text-align:center')).join('')
-       + td(q.diasCon ? q.diasCon + ' / 7' : badge('0 / 7', R), 'text-align:right')), 'No hay equipos activos.');
+  h += h2(2, 'Horómetros, kilometraje y mantención') + '<div style="font-size:8.5px;color:#666">Uso = avance del medidor en la semana. Próxima = faltante para la mantención programada (umbral: 1.500 km o 100 h). Semanas = al ritmo de esta semana.</div>';
+  h += tabla(['Equipo', '>Última lectura', '>Uso semana', '>Próx. mant.', '>Faltan', '>Semanas', '>Días c/ check', 'Estado'], inf.equipos.map(q =>
+       td('<b>' + e(q.id) + '</b><br><span style="color:#666;font-size:8px">' + e(q.tipo) + (q.patente ? ' · ' + e(q.patente) : '') + '</span>', 'white-space:nowrap')
+       + td(fmt(q.ult, q.u) + '<br><span style="color:#666;font-size:8px">' + e(q.ultF) + '</span>', 'text-align:right;white-space:nowrap')
+       + td(fmt(q.uso, q.u) + (q.alertas ? '<br>' + badge('alerta lectura', A, T) : ''), 'text-align:right;white-space:nowrap')
+       + td(fmt(q.prox, q.u), 'text-align:right;white-space:nowrap')
+       + td(q.falta == null ? '—' : (q.falta <= 0 ? '<b style="color:' + R + '">' + fmt(q.falta, q.u) + '</b>' : fmt(q.falta, q.u)), 'text-align:right;white-space:nowrap')
+       + td(q.semanas == null ? '—' : q.semanas, 'text-align:right') + td(q.diasCL + ' / 7', 'text-align:right')
+       + td(badge(q.estado, colEstado[q.estado] || G, q.estado === 'MANTENCIÓN PRÓXIMA' ? T : '#fff'))), 'No hay equipos activos.');
 
-  h += h2(3, 'Check list por persona') + '<div style="font-size:9px;color:#666">Usuarios activos. Turno 7x7: quien estuvo de descanso toda la semana aparece en 0; validar contra la programación de turnos.</div>';
-  h += tabla(['Nombre', 'Rol', 'N° check list', 'Días con check list', 'NO APTO', 'Último check list'], inf.personas.map(p => td(e(p.nombre)) + td(e(p.rol))
-       + td(p.n ? '<b>' + p.n + '</b>' : badge('Sin check list', R), 'text-align:right') + td(p.dias, 'text-align:right') + td(p.noApto || '', 'text-align:right') + td(e(p.ultimo))), 'Sin usuarios activos.');
+  h += h2(3, 'Fallas reportadas en los check list') + '<div style="font-size:8.5px;color:#666">Ítems en M y observaciones del operador. Repetidas = falla informada varios días sin reparar.</div>';
+  h += tabla(['Equipo', 'Falla informada', '>Veces', 'Desde', 'Último reporte', 'Resultado'], inf.fallas.map(f => td('<b>' + e(f.equipo) + '</b>', 'white-space:nowrap') + td(e(f.texto))
+       + td(f.veces > 1 ? badge(f.veces, R) : f.veces, 'text-align:right') + td(e(f.primera), 'white-space:nowrap') + td(e(f.ultima), 'white-space:nowrap')
+       + td(f.noApto ? badge('NO APTO', R) : badge('APTO', V))), 'Sin fallas reportadas en la semana.');
 
-  h += h2(4, 'Firmas de supervisor') + '<div style="font-size:9px;color:#666">Pendientes acumuladas a la fecha del informe, según el supervisor al que el operador envió el link. "Sin destinatario registrado": check list anteriores a este control o que no se enviaron.</div>';
-  h += tabla(['Enviado a', 'N° pendientes', 'Más antigua (días)', 'Pendientes NO APTO'], inf.porSup.map(s => td('<b>' + e(s.sup) + '</b>') + td(s.n, 'text-align:right')
-       + td(s.max > 7 ? badge(s.max, R) : s.max > 2 ? badge(s.max, A) : s.max, 'text-align:right') + td(s.noApto || '', 'text-align:right')), 'No hay firmas pendientes.');
-  h += '<div style="font-size:10.5px;font-weight:bold;margin-top:10px">Firmas realizadas en la semana</div>';
-  h += tabla(['Supervisor', 'Firmó a operadores', 'Propios (soy el supervisor)'], inf.firmas.map(f => td(e(f.sup)) + td(f.otros, 'text-align:right') + td(f.propios, 'text-align:right')), 'Ninguna firma en la semana.');
-  if (inf.pendientes.length) {
-    h += '<div style="font-size:10.5px;font-weight:bold;margin-top:10px">Detalle de pendientes (más antiguas primero)</div>';
-    h += tabla(['Fecha', 'Equipo', 'Operador', 'Resultado', 'Días', 'Enviado a'], inf.pendientes.map(r => td(e(r.fecha) + ' ' + e(r.hora)) + td(e(r.equipo))
-         + td(e(r.operador)) + td(/NO APTO/i.test(r.resultado) ? badge('NO APTO', R) : badge('APTO', V)) + td(r.dias, 'text-align:right') + td(e(r.a))), '');
-  }
+  h += h2(4, 'Documentos vencidos o por vencer (30 días)');
+  h += tabla(['Equipo', 'Documento', 'Vence', '>Días'], inf.docs.map(x => td('<b>' + e(x.equipo) + '</b>') + td(e(x.doc)) + td(e(x.vence))
+       + td(x.dias < 0 ? badge('VENCIDO', R) : x.dias <= 7 ? badge(x.dias, A, T) : x.dias, 'text-align:right')), 'Sin documentos por vencer. Equipos sin fecha cargada en Equipos no se controlan.');
 
-  h += h2(5, 'Resultados NO APTO de la semana') + '<div style="font-size:9px;color:#666">Un equipo con NO APTO no debe operar hasta corregir la falla. Repetido = el mismo equipo informó NO APTO más de una vez en la semana.</div>';
-  h += tabla(['Fecha', 'Equipo', 'Operador', 'Motivo', 'Firma', 'Veces'], inf.noApto.map(r => td(e(r.fecha) + ' ' + e(r.hora)) + td(e(r.equipo)) + td(e(r.operador))
-       + td(e(r.motivo)) + td(e(r.estado)) + td(r.veces > 1 ? badge(r.veces, R) : r.veces, 'text-align:right')), 'Sin resultados NO APTO en la semana.');
-
-  h += h2(6, 'Acciones sugeridas') + '<table style="width:100%;border-collapse:collapse;margin-top:6px">' + th(['Situación', 'Acción', 'Responsable']) + [
-       ['Usuarios activos sin check list', 'Confirmar turno; si operó equipo, exigir check list antes de operar', 'Supervisor de turno'],
-       ['Firmas pendientes con más de 2 días', 'Revisar y firmar desde el link recibido por WhatsApp', 'Supervisor indicado'],
-       ['Equipo con NO APTO repetido', 'Detener el equipo y generar OT de reparación; verificar que no siga operando', 'Supervisor / Mantención']]
-       .map((r, i) => '<tr style="background:' + (i % 2 ? '#F5F5F5' : '#fff') + '">' + r.map(x => td(e(x))).join('') + '</tr>').join('') + '</table>';
-  h += '<div style="margin-top:18px;background:#F5F5F5;padding:6px 8px;font-size:8.5px;color:#666">MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl · Informe generado automáticamente desde la app Check list equipos</div>';
+  h += '<div style="margin-top:14px;background:#F5F5F5;padding:6px 8px;font-size:8px;color:#666">MITT SpA · Porras 589, Of. 31, Antofagasta · mitt.cl · Informe automático de la app Check list equipos · Datos: pestañas Equipos y registros de check list</div>';
   return h + '</body></html>';
 }
 
