@@ -59,6 +59,8 @@ function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
     if (req.fn === 'registrar') return json_({ ok: true, data: registrar.apply(null, req.args || []) });
+    if (req.fn === 'informeHtml') return json_({ ok: true, data: informeHtml_(req.token) });
+    if (req.fn === 'informeGuardar') return json_({ ok: true, data: informeGuardar_(req.token, req.clave, req.pdf, !!req.prueba) });
     const fn = FUNCIONES[req.fn];
     if (!fn) return json_({ ok: false, error: 'funcion' });
     const usuario = autenticar_(req.rut, req.pin);
@@ -689,34 +691,85 @@ function enviado(usuario, codigo, nombre) {
 }
 
 /* ================= Informe semanal para jefatura =================
-   Lunes 18:00 (activarInformeSemanal): PDF de la semana martes a lunes a Drive "Informes/" y por correo a CORREOS_INFORME
-   (o a la propiedad CORREO_INFORME si existe: correos separados por coma).
-   informeAhora(): genera el informe de la última semana martes–lunes en el momento, para probar. */
+   Semana martes a lunes. Lunes 18:00: GitHub Actions (.github/workflows/informe.yml) pide el HTML (informeHtml),
+   lo imprime con Chrome y lo devuelve (informeGuardar): se guarda en Drive "Informes/" y se envía a CORREOS_INFORME
+   (la propiedad CORREO_INFORME lo reemplaza si existe). Clave compartida: propiedad INFORME_TOKEN = secret de GitHub.
+   Respaldo: lunes 20:00 (activarInformeSemanal) si GitHub no lo envió, sale con el conversor de Google (más simple).
+   informeAhora(): envía en el momento la versión Google de la última semana, para probar. */
 
 const CORREOS_INFORME = 'denny.torrelio@mitt.cl,Javiera.torrelio@mitt.cl,administrador.dmh@mitt.cl';
 
 function activarInformeSemanal() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'informeSemanal').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('informeSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(18).nearMinute(0).create();
-  Logger.log('Listo: el informe saldrá todos los lunes a las 18:00 (Google lo ejecuta entre 18:00 y 19:00).');
+  ScriptApp.getProjectTriggers().filter(t => /^informe/.test(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('informeRespaldo').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(20).nearMinute(0).create();
+  if (!PropertiesService.getScriptProperties().getProperty('INFORME_TOKEN')) Logger.log('Falta la propiedad INFORME_TOKEN.');
+  Logger.log('Listo: respaldo los lunes 20:00 (solo si GitHub no envió el informe de las 18:00).');
 }
 
-function informeAhora() { informeSemanal(); }
-
-function informeSemanal() {
-  const tz = Session.getScriptTimeZone(), hoy = new Date();
-  // semana martes a lunes: termina el último lunes (hoy, si es lunes)
+/** Semana martes a lunes que termina el último lunes (hoy, si es lunes). */
+function periodoInforme_(hoy) {
+  const tz = Session.getScriptTimeZone();
   const hasta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - ((hoy.getDay() + 6) % 7));
   const desde = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate() - 6);
-  const inf = calcInforme_(datosInforme_(), desde, hasta, hoy);
-  const nombre = 'Informe check list ' + Utilities.formatDate(desde, tz, 'yyyy-MM-dd') + ' al ' + Utilities.formatDate(hasta, tz, 'yyyy-MM-dd') + '.pdf';
-  const pdf = Utilities.newBlob(htmlInforme_(inf), 'text/html', 'informe.html').getAs('application/pdf').setName(nombre);
-  const archivo = obtenerCarpeta_(raiz_(), 'Informes').createFile(pdf);
+  const f = x => Utilities.formatDate(x, tz, 'yyyy-MM-dd');
+  return { desde: desde, hasta: hasta, clave: f(desde), nombre: 'Informe check list ' + f(desde) + ' al ' + f(hasta) + '.pdf' };
+}
+
+function tokenInforme_(t) {
+  const ok = PropertiesService.getScriptProperties().getProperty('INFORME_TOKEN') || '';
+  if (ok.length < 20 || String(t || '') !== ok) throw new Error('token');
+}
+
+/** GitHub pide el informe: HTML listo para imprimir. */
+function informeHtml_(token) {
+  tokenInforme_(token);
+  const hoy = new Date(), p = periodoInforme_(hoy);
+  const inf = calcInforme_(datosInforme_(), p.desde, p.hasta, hoy);
+  const enviado = PropertiesService.getScriptProperties().getProperty('INFORME_ENVIADO') === p.clave;
+  return { html: htmlInforme_(inf), nombre: p.nombre, clave: p.clave, enviado: enviado,
+           hora: +Utilities.formatDate(hoy, Session.getScriptTimeZone(), 'H'), dia: hoy.getDay() };
+}
+
+/** GitHub devuelve el PDF impreso: se guarda y se envía (una vez por semana). */
+function informeGuardar_(token, clave, pdfBase64, prueba) {
+  tokenInforme_(token);
+  const p = periodoInforme_(new Date());
+  if (clave !== p.clave) throw new Error('Período distinto');
+  const pdf = Utilities.newBlob(Utilities.base64Decode(pdfBase64), 'application/pdf', p.nombre);
+  return enviarInforme_(p, pdf, prueba);
+}
+
+/** prueba: solo a CORREO_AVISO (o la cuenta del script), en Informes/Pruebas, y no cuenta como enviado. */
+function enviarInforme_(p, pdf, prueba) {
   const props = PropertiesService.getScriptProperties();
-  const para = props.getProperty('CORREO_INFORME') || CORREOS_INFORME;
-  MailApp.sendEmail({ to: para, subject: 'Informe semanal check list equipos · ' + inf.periodo,
-    body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
-  return archivo.getUrl();
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    if (!prueba && props.getProperty('INFORME_ENVIADO') === p.clave) return 'ya enviado';
+    const inf = calcInforme_(datosInforme_(), p.desde, p.hasta, new Date());
+    const carpeta = obtenerCarpeta_(raiz_(), 'Informes');
+    const archivo = (prueba ? obtenerCarpeta_(carpeta, 'Pruebas') : carpeta).createFile(pdf);
+    MailApp.sendEmail({ to: prueba ? (props.getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail()) : (props.getProperty('CORREO_INFORME') || CORREOS_INFORME),
+      subject: (prueba ? '[PRUEBA] ' : '') + 'Informe semanal check list equipos · ' + inf.periodo,
+      body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
+    if (!prueba) props.setProperty('INFORME_ENVIADO', p.clave);
+    return archivo.getUrl();
+  } finally { lock.releaseLock(); }
+}
+
+/** Respaldo con el conversor de Google, si GitHub no envió el informe. */
+function informeRespaldo() {
+  const p = periodoInforme_(new Date());
+  if (PropertiesService.getScriptProperties().getProperty('INFORME_ENVIADO') === p.clave) return 'ya enviado';
+  const inf = calcInforme_(datosInforme_(), p.desde, p.hasta, new Date());
+  return enviarInforme_(p, Utilities.newBlob(htmlInforme_(inf), 'text/html', 'informe.html').getAs('application/pdf').setName(p.nombre));
+}
+
+function informeAhora() {
+  const p = periodoInforme_(new Date());
+  const inf = calcInforme_(datosInforme_(), p.desde, p.hasta, new Date());
+  const pdf = Utilities.newBlob(htmlInforme_(inf), 'text/html', 'informe.html').getAs('application/pdf').setName(p.nombre);
+  const archivo = obtenerCarpeta_(raiz_(), 'Informes').createFile(pdf);
+  Logger.log('PDF (versión Google, sin enviar correo): ' + archivo.getUrl());
 }
 
 /** Lee Usuarios, Equipos y las pestañas de registro (solo las columnas que usa el informe). */
@@ -827,7 +880,7 @@ function htmlInforme_(inf) {
     [k.equiposCon + ' / ' + k.equipos, 'Equipos con check list'], [k.noApto, 'Resultados NO APTO'], [k.pendientes, 'Firmas pendientes (total)'],
     [k.pctFirm == null ? '—' : k.pctFirm + ' %', 'Firmados de la semana']];
 
-  let h = '<html><head><meta charset="utf-8"><style>body{font-family:Montserrat,Arial,sans-serif;color:' + G + '}</style></head><body>';
+  let h = '<html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;1,300;1,900&display=swap" rel="stylesheet"><style>body{font-family:Montserrat,Arial,sans-serif;color:' + G + '}</style></head><body>';
   h += '<table style="width:100%;border-collapse:collapse"><tr><td style="width:150px"><img src="' + LOGO_INFORME + '" style="width:140px"></td>'
      + '<td style="text-align:right"><div style="font-size:20px;font-weight:900;font-style:italic;color:' + G + '">INFORME SEMANAL CHECK LIST EQUIPOS</div>'
      + '<div style="font-size:10px;color:#666;margin-top:3px">Semana ' + e(inf.periodo) + ' · Generado el ' + e(inf.generado) + '</div></td></tr></table>';

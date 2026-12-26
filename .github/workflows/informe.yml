@@ -1,0 +1,32 @@
+name: Informe semanal check list
+
+# Lunes 18:00 en Santiago: 21:00 UTC en horario de verano y 22:00 UTC en invierno.
+# Corre a ambas horas; el script sale sin hacer nada si aún no son las 18:00 o si ya se envió.
+on:
+  schedule:
+    - cron: '0 21 * * 1'
+    - cron: '0 22 * * 1'
+    - cron: '0 23 * * 1'
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: 'Prueba: enviar solo a CORREO_AVISO (no a jefatura)'
+        type: boolean
+        default: true
+
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Instalar Chrome
+        working-directory: informe
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Generar y enviar informe
+        working-directory: informe
+        env:
+          INFORME_TOKEN: ${{ secrets.INFORME_TOKEN }}
+        run: node generar.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.prueba) && '--prueba' || '' }} ${{ (github.event_name == 'workflow_dispatch' && !inputs.prueba) && '--forzar' || '' }}
