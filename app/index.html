@@ -530,7 +530,7 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
       <label class="f">Marca<input id="neMarca"></label>
       <label class="f">Modelo<input id="neModelo"></label>
       <label class="f">Año<input id="neAnio" inputmode="numeric" maxlength="4"></label>
-      <label class="f">Faena<input id="neFaena" value="DMH"></label>
+      <label class="f">Faena<select id="neFaena"></select></label>
       <label class="f">Se mide en<select id="neMed"><option value="km">Kilómetros</option><option value="horas">Horas</option></select></label>
       <label class="f">Próxima mantención<input id="neMant" inputmode="decimal" placeholder="Opcional"></label>
       <label class="f">Venc. revisión técnica<input type="date" id="neRev"></label>
@@ -1199,9 +1199,12 @@ $("crSave").addEventListener("click",async()=>{
 $("neTipo").innerHTML=Object.keys(TIPOS).map(k=>`<option value="${k}">${TIPOS[k].nombre}</option>`).join("");
 const medPorTipo=k=>["camioneta","camion_pluma","camion_transporte"].includes(k)?"km":"horas";
 $("neTipo").addEventListener("change",e=>{$("neMed").value=medPorTipo(e.target.value);});
+// Faenas permitidas: la misma lista que FAENAS en Codigo.gs (el Tracker agrupa por este nombre)
+const FAENAS=["FIN-CAEX-DMH","FIN-PALA-DMH","KOM-PALA-DMH","KOM-PALA-DCH","ALB-SALAR","ALB-ADM","CONSTRUCCION"];
+$("neFaena").innerHTML='<option value="">Elige la faena</option>'+FAENAS.map(f=>`<option>${f}</option>`).join("");
 $("btnNuevoEq").addEventListener("click",()=>{
   ["nePat","neId","neMarca","neModelo","neAnio","neMant","neRev","nePer","neSoap"].forEach(id=>$(id).value="");
-  $("neTipo").value="camioneta";$("neMed").value="km";$("neFaena").value=(eqActual()&&eqActual().faena)||"DMH";errBox("neErr","");
+  $("neTipo").value="camioneta";$("neMed").value="km";$("neFaena").value="";errBox("neErr","");
   $("mNuevo").classList.add("open");
 });
 $("neCancel").addEventListener("click",()=>$("mNuevo").classList.remove("open"));
@@ -1213,12 +1216,13 @@ $("neSave").addEventListener("click",async()=>{
   if(!id&&!pat){errBox("neErr","Ingresa la patente o el N° interno.");return;}
   if(!id)id=pat;
   if(!$("neMarca").value.trim()){errBox("neErr","Ingresa la marca.");return;}
+  if(!FAENAS.includes($("neFaena").value)){errBox("neErr","Elige la faena.");return;}
   const dup=S.equipos.find(e=>e.id===id||(pat&&e.patente===pat));
   if(dup){errBox("neErr","Ya existe: "+etiquetaEq(dup)+".");return;}
   const eq={tipo:tipo,id:id,patente:pat,marca:$("neMarca").value.trim(),modelo:$("neModelo").value.trim(),anio:$("neAnio").value.trim(),
-    faena:$("neFaena").value.trim(),medidor:med,proxMant:parseLec($("neMant").value,med==="km"?"km":"h"),
+    faena:$("neFaena").value,medidor:med,proxMant:parseLec($("neMant").value,med==="km"?"km":"h"),
     revTec:$("neRev").value,permiso:$("nePer").value,soap:$("neSoap").value};
-  if(!confirm("Agregar "+TIPOS[tipo].nombre+" · "+(pat||id)+" ("+eq.marca+" "+eq.modelo+") para todos los usuarios?"))return;
+  if(!confirm("Agregar "+TIPOS[tipo].nombre+" · "+(pat||id)+" ("+eq.marca+" "+eq.modelo+", "+eq.faena+") para todos los usuarios?"))return;
   const b=$("neSave");b.disabled=true;b.textContent="Guardando…";
   try{await run("agregarEquipo",eq);$("mNuevo").classList.remove("open");toast("Equipo agregado");
     await refreshEquipos();D=nuevoDraft(id);D.fat=D.fat||{};S.eqId=id;saveDraft();renderAll();
@@ -1329,7 +1333,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-28a";
+const APP_VER="2026-12-28b";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);

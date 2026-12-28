@@ -39,6 +39,8 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   PIN olvidado: escribir `1234` en su celda. Baja: Activo = NO. Bloqueo 15 min tras 5 intentos.
 - `Equipos`: ID | Tipo | Patente | Marca | Modelo | Año | Faena | Medidor (km/horas) | Venc. revisión técnica |
   Venc. permiso circulación | Venc. seguro obligatorio | Próxima mantención | Activo.
+  Faena se elige de una lista (constante `FAENAS`, igual en `app/index.html` y `Codigo.gs`; la columna tiene lista desplegable).
+  El filtro de horómetros del Tracker agrupa por ese nombre. Faena nueva: agregarla en los tres lugares.
 - Registros: `Camioneta`, `Grúa horquilla`, `Retroexcavadora`, `Camión pluma`, `Camión de Transporte` (una fila por check list;
   la pestaña de un tipo nuevo se crea sola al primer guardado).
   Columnas S–W: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma | Enviado a.

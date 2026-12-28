@@ -24,6 +24,8 @@ const TIPOS = {
 
 const H_USUARIOS = ['Nombre', 'RUT', 'PIN', 'Activo', 'Alta', 'Rol'];
 const PIN_INICIAL = '1234';
+// Faenas permitidas: la misma lista que FAENAS en app/index.html y que la lista desplegable de la columna Faena de Equipos.
+const FAENAS = ['FIN-CAEX-DMH', 'FIN-PALA-DMH', 'KOM-PALA-DMH', 'KOM-PALA-DCH', 'ALB-SALAR', 'ALB-ADM', 'CONSTRUCCION'];
 const H_EQUIPOS = ['ID', 'Tipo', 'Patente', 'Marca', 'Modelo', 'Año', 'Faena', 'Medidor',
   'Venc. revisión técnica', 'Venc. permiso circulación', 'Venc. seguro obligatorio', 'Próxima mantención', 'Activo'];
 const H_REGISTRO = ['Fecha', 'Hora', 'Turno', 'Equipo', 'Patente', 'Operador', 'RUT', 'Lectura', 'Unidad',
@@ -410,6 +412,8 @@ function agregarEquipo(usuario, p) {
   const pat = String(p.patente || '').trim().toUpperCase();
   if (!id) throw new Error('Falta la patente o el N° interno');
   if (!String(p.marca || '').trim()) throw new Error('Falta la marca');
+  const faena = String(p.faena || '').trim().toUpperCase();
+  if (FAENAS.indexOf(faena) < 0) throw new Error('Elige la faena de la lista. Si no aparece la lista, cierra y vuelve a abrir la app.');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -421,7 +425,7 @@ function agregarEquipo(usuario, p) {
     }
     const fecha = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(v + 'T12:00:00') : '';
     hoja.appendRow([id, nombresTipo[p.tipo], pat, String(p.marca).trim(), String(p.modelo || '').trim(), String(p.anio || '').trim(),
-      String(p.faena || '').trim(), p.medidor === 'horas' ? 'horas' : 'km', fecha(p.revTec), fecha(p.permiso), fecha(p.soap),
+      faena, p.medidor === 'horas' ? 'horas' : 'km', fecha(p.revTec), fecha(p.permiso), fecha(p.soap),
       p.proxMant == null ? '' : p.proxMant, 'SI']);
     hoja_('Historial equipos').appendRow([new Date(), usuario.nombre, id, 'Alta de equipo', '', nombresTipo[p.tipo] + ' ' + (pat || id), '']);
     return true;
@@ -647,6 +651,7 @@ function configurar() {
   if (String(us.getRange('F1').getValue()) === '') us.getRange('E1:F1').setValues([['Alta', 'Rol']]);
   us.getRange('F2:F500').setDataValidation(lista(['Operador', 'Supervisor']));
   eq.getRange('B2:B500').setDataValidation(lista(['Camioneta', 'Grúa horquilla', 'Retroexcavadora', 'Camión pluma', 'Camión de Transporte']));
+  eq.getRange('G2:G500').setDataValidation(lista(FAENAS));
   eq.getRange('H2:H500').setDataValidation(lista(['km', 'horas']));
   eq.getRange('M2:M500').setDataValidation(lista(['SI', 'NO']));
   eq.getRange('I2:K500').setNumberFormat('dd-mm-yyyy');
