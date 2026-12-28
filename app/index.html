@@ -526,7 +526,7 @@ html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed=
     <div class="grid">
       <label class="f full">Tipo<select id="neTipo"></select></label>
       <label class="f">Patente<input id="nePat" autocapitalize="characters" placeholder="Si no tiene, déjala vacía"></label>
-      <label class="f">N° interno / ID<input id="neId" autocapitalize="characters" placeholder="Ej: DMH-RETRO-01"></label>
+      <label class="f">N° interno / ID<input id="neId" autocapitalize="characters" placeholder="Ej: DMH-CAMI-D18"></label>
       <label class="f">Marca<input id="neMarca"></label>
       <label class="f">Modelo<input id="neModelo"></label>
       <label class="f">Año<input id="neAnio" inputmode="numeric" maxlength="4"></label>
@@ -1198,13 +1198,16 @@ $("crSave").addEventListener("click",async()=>{
 /* ================= Agregar equipo ================= */
 $("neTipo").innerHTML=Object.keys(TIPOS).map(k=>`<option value="${k}">${TIPOS[k].nombre}</option>`).join("");
 const medPorTipo=k=>["camioneta","camion_pluma","camion_transporte"].includes(k)?"km":"horas";
-$("neTipo").addEventListener("change",e=>{$("neMed").value=medPorTipo(e.target.value);});
+// Ejemplo de N° interno según el tipo (equipos reales)
+const EJ_ID={camioneta:"DMH-CAMI-D18",grua_horquilla:"DMH-GRUAH-L44",retroexcavadora:"DMH-RETRO-201",camion_pluma:"DMH-CATC-S12"};
+const ejemploId=k=>{$("neId").placeholder=EJ_ID[k]?"Ej: "+EJ_ID[k]:"Si no tiene, déjalo vacío";};
+$("neTipo").addEventListener("change",e=>{$("neMed").value=medPorTipo(e.target.value);ejemploId(e.target.value);});
 // Faenas permitidas: la misma lista que FAENAS en Codigo.gs (el Tracker agrupa por este nombre)
 const FAENAS=["FIN-CAEX-DMH","FIN-PALA-DMH","KOM-PALA-DMH","KOM-PALA-DCH","ALB-SALAR","ALB-ADM","CONSTRUCCION"];
 $("neFaena").innerHTML='<option value="">Elige la faena</option>'+FAENAS.map(f=>`<option>${f}</option>`).join("");
 $("btnNuevoEq").addEventListener("click",()=>{
   ["nePat","neId","neMarca","neModelo","neAnio","neMant","neRev","nePer","neSoap"].forEach(id=>$(id).value="");
-  $("neTipo").value="camioneta";$("neMed").value="km";$("neFaena").value="";errBox("neErr","");
+  $("neTipo").value="camioneta";$("neMed").value="km";$("neFaena").value="";ejemploId("camioneta");errBox("neErr","");
   $("mNuevo").classList.add("open");
 });
 $("neCancel").addEventListener("click",()=>$("mNuevo").classList.remove("open"));
@@ -1333,7 +1336,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-28b";
+const APP_VER="2026-12-28c";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
