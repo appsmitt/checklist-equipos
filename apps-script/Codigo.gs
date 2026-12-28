@@ -575,7 +575,7 @@ function nombreUnico_(carpeta, base) {
 }
 
 function claveTipo_(v) {
-  const t = String(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const t = String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (/camioneta/.test(t)) return 'camioneta';
   if (/horquilla/.test(t)) return 'grua_horquilla';
   if (/retro/.test(t)) return 'retroexcavadora';
