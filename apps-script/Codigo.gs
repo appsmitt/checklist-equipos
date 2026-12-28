@@ -699,12 +699,14 @@ function enviado(usuario, codigo, nombre) {
    informeAhora(): envía en el momento la versión Google de la última semana, para probar. */
 
 const CORREOS_INFORME = 'denny.torrelio@mitt.cl,Javiera.torrelio@mitt.cl,administrador.dmh@mitt.cl';
+const CC_INFORME = 'operaciones@mitt.cl,supervisoresdmh@mitt.cl';
 
 /* ================= Pestaña Config (editable en el Sheet) =================
    Clave | Valor | Descripción. Si la pestaña no existe se crea sola con los valores por defecto.
    Correos: separados por coma o punto y coma. Un valor vacío usa el de por defecto. */
 const CONFIG_DEF = [
   ['Destinatarios informe', CORREOS_INFORME, 'Reciben el informe semanal de mantención (lunes 18:00). Separar con coma.'],
+  ['CC informe', CC_INFORME, 'Van en copia (CC) del informe semanal. Separar con coma.'],
   ['Correo avisos', '', 'Avisos de usuarios nuevos e informes de prueba. Vacío = cuenta del script (apps@).'],
   ['Umbral mantención km', 1500, 'Km que faltan para marcar MANTENCIÓN PRÓXIMA.'],
   ['Umbral mantención horas', 100, 'Horas que faltan para marcar MANTENCIÓN PRÓXIMA.'],
@@ -729,6 +731,7 @@ function config_() {
 const correos_ = v => String(v || '').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
 function correoAviso_() { return correos_(config_()['Correo avisos']) || PropertiesService.getScriptProperties().getProperty('CORREO_AVISO') || Session.getEffectiveUser().getEmail(); }
 function correosInforme_() { return correos_(config_()['Destinatarios informe']) || CORREOS_INFORME; }
+function ccInforme_() { return correos_(config_()['CC informe']); }
 
 function activarInformeSemanal() {
   ScriptApp.getProjectTriggers().filter(t => /^informe/.test(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
@@ -779,9 +782,12 @@ function enviarInforme_(p, pdf, prueba) {
     const inf = calcInforme_(datosInforme_(), p.desde, p.hasta, new Date());
     const carpeta = obtenerCarpeta_(raiz_(), 'Informes');
     const archivo = (prueba ? obtenerCarpeta_(carpeta, 'Pruebas') : carpeta).createFile(pdf);
-    MailApp.sendEmail({ to: prueba ? correoAviso_() : correosInforme_(),
+    const correo = { to: prueba ? correoAviso_() : correosInforme_(),
       subject: (prueba ? '[PRUEBA] ' : '') + 'Mantención y horómetros de equipos · semana ' + inf.periodo,
-      body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] });
+      body: inf.resumen.join('\n') + '\n\nPDF adjunto. Copia en Drive: ' + archivo.getUrl(), attachments: [pdf] };
+    const cc = prueba ? '' : ccInforme_();
+    if (cc) correo.cc = cc;
+    MailApp.sendEmail(correo);
     if (!prueba) props.setProperty('INFORME_ENVIADO', p.clave);
     return archivo.getUrl();
   } finally { lock.releaseLock(); }

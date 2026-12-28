@@ -43,7 +43,7 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
   Columnas S–W: Estado firma (Pendiente / Firmado / Firmado (mismo supervisor)) | Supervisor | Firmado el | Código firma | Enviado a.
 - `Historial equipos`: cambios de fechas y altas de equipos hechos desde la app (con quién y cuándo).
 - `Registro`: historial antiguo de camioneta (antes de la v2).
-- `Config`: Clave | Valor | Descripción (se crea sola): Destinatarios informe, Correo avisos, Umbral mantención km/horas,
+- `Config`: Clave | Valor | Descripción (se crea sola): Destinatarios informe, CC informe, Correo avisos, Umbral mantención km/horas,
   Días aviso documentos. Valor vacío = por defecto. Manda sobre las propiedades CORREO_AVISO / CORREO_INFORME.
 - Propiedades del script: `HOJA_ID`, `CARPETA_ID`, `SAL` (no borrar `SAL`: invalida todos los PIN).
 
