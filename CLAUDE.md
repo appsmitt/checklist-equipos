@@ -20,8 +20,9 @@ App web para el check list diario de equipos con el cuestionario de Fatiga y Som
 - En cada cambio de `app/index.html` subir `APP_VER` (al final del script): la app compara su versión con la del
   servidor y se recarga sola (el ícono de inicio del celular guardaba versiones viejas).
 
-- Diseño según identidad MITT (skill identidad-mitt): Montserrat, gris #54565A, naranjo #FA8600, logo real (LOGO_MITT),
-  verde/rojo solo como estado. Modo oscuro MITT (tierra #1C0F01/#321701, logo negativo LOGO_MITT_NEG):
+- Diseño según identidad MITT (skill identidad-mitt): Montserrat, naranjo #FA8600 solo como acento, logo real (LOGO_MITT),
+  verde/rojo solo como estado. Fondos negros y grises iguales a Abastecimiento y Flota
+  (claro #E5E8E6/#FFFFFF/#F1F3F2, oscuro #12181B/#1B2328/#222C32, barra #1C2930/#0B1013 con LOGO_MITT_NEG), esquinas de 6 a 8 px. Modo oscuro:
   automático según el celular, botón ☾/☀ en la barra y selector en Mis datos (S.tema auto/claro/oscuro). PDF siempre claro.
 
 - Instalable (PWA): `sw.js` mínimo sin caché (solo para permitir instalar). Banner "Instala la app" tras ingresar:

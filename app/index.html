@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F5F5F5">
+<meta name="theme-color" content="#1C2930">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -188,88 +188,84 @@ input[type="date"]::-webkit-date-and-time-value,input[type="time"]::-webkit-date
 
 /* ===== Identidad MITT ===== */
 :root,:root{
-  --bg:#F5F5F5; --surface:#FFFFFF; --surface-2:#F5F5F5; --ink:#54565A; --ink-2:#666666;
-  --line:#E0E0E0; --amber:#FA8600; --amber-ink:#1C0F01; --ok:#2E7D3A; --ok-bg:#E6F2E6;
-  --bad:#C2311F; --bad-bg:#FBE6E2; --na:#666666; --na-bg:#EEEEEE; --warn:#8A5A00; --warn-bg:#FFF3DA;
+  --bg:#E5E8E6; --surface:#FFFFFF; --surface-2:#F1F3F2; --ink:#1C2930; --ink-2:#55656E;
+  --line:#D5DBD8; --barra:#1C2930; --amber:#FA8600; --amber-ink:#1C2930; --ok:#2E7D3A; --ok-bg:#E6F2E6;
+  --bad:#C2311F; --bad-bg:#FBE6E2; --na:#55656E; --na-bg:#E5E8E6; --warn:#8A5A00; --warn-bg:#FFF3DA;
   --font:"Montserrat",Arial,sans-serif; --cond:"Montserrat",Arial,sans-serif; color-scheme:light;
 }
 body{font-size:15px}
-.mbar{position:sticky;top:0;z-index:30;background:#F5F5F5;border-bottom:4px solid #FA8600;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+.mbar{position:sticky;top:0;z-index:30;background:var(--barra);border-bottom:4px solid #FA8600;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
 .mbar-in{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mbar img{height:34px;display:block}
-.mbar span{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#666}
+.mbar span{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#EEF1EF}
 .wrap{padding-top:14px}
-.top h1{font-family:var(--font);font-weight:900;font-style:italic;font-size:24px;color:#54565A}
+.top h1{font-family:var(--font);font-weight:900;font-style:italic;font-size:24px;color:var(--ink)}
 .top p{font-weight:300;font-style:italic}
-.plate{border-radius:4px}
-.sec{border-radius:0 24px 0 0;border-color:#E0E0E0;box-shadow:none}
+.plate{border-radius:6px}
+.sec{border-radius:8px;border-color:var(--line);box-shadow:none}
 .sec-h{border-top:3px solid #FA8600}
-.sec-h h2{font-family:var(--font);font-weight:700;font-size:14px;letter-spacing:1px;text-transform:uppercase;color:#54565A}
-label.f{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#666}
-label.f input,label.f textarea,label.f select{border-radius:2px;background:#FFFFFF;border-color:#CFCFCF;text-transform:none;letter-spacing:0}
+.sec-h h2{font-family:var(--font);font-weight:700;font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--ink)}
+label.f{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-2)}
+label.f input,label.f textarea,label.f select{border-radius:6px;background:#FFFFFF;border-color:var(--line);text-transform:none;letter-spacing:0}
 label.f input:focus,label.f textarea:focus,label.f select:focus{outline-color:#FA8600}
-.hint{border-radius:2px}
-.chip{border-radius:2px}
-.grp{font-family:var(--font);font-size:12px;letter-spacing:1px;color:#54565A}
-.q-t{font-size:15px;color:#333}
-.q-n{border-radius:2px;background:#54565A;color:#fff;border-color:#54565A;font-family:var(--font);font-size:12px}
-.seg button,.turno button{border-radius:2px;font-family:var(--font);font-size:15px;font-weight:700}
-.turno button[aria-pressed="true"]{background:#54565A;border-color:#54565A;color:#fff}
-.btn{border-radius:2px;font-family:var(--font);font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:15px;min-height:48px}
-.btn.ghost{background:#fff;border:1.5px solid #54565A;color:#54565A}
+.hint{border-radius:6px}
+.chip{border-radius:6px}
+.grp{font-family:var(--font);font-size:12px;letter-spacing:1px;color:var(--ink)}
+.q-t{font-size:15px;color:var(--ink)}
+.q-n{border-radius:6px;background:var(--barra);color:#fff;border-color:var(--barra);font-family:var(--font);font-size:12px}
+.seg button,.turno button{border-radius:6px;font-family:var(--font);font-size:15px;font-weight:700}
+.turno button[aria-pressed="true"]{background:var(--barra);border-color:var(--barra);color:#fff}
+.btn{border-radius:6px;font-family:var(--font);font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:15px;min-height:48px}
+.btn.ghost{background:var(--surface);border:1.5px solid var(--ink-2);color:var(--ink)}
 .prog b{font-family:var(--font);font-size:16px}
-.meter{border-radius:0}.meter i{background:#FA8600}
-.bar{border-top:1px solid #E0E0E0}
-.sheet-m{border-radius:0 24px 0 0}
-.sheet-m h3{font-family:var(--font);font-weight:800;font-size:18px;color:#54565A}
-.verdict,.drive,.sig-box,.sig-img,.pad,.prev{border-radius:2px}
-.toast{border-radius:2px;background:#1C0F01;color:#fff}
+.meter{border-radius:4px}.meter i{background:#FA8600}
+.bar{border-top:1px solid var(--line)}
+.sheet-m{border-radius:12px 12px 0 0}
+.sheet-m h3{font-family:var(--font);font-weight:800;font-size:18px;color:var(--ink)}
+.verdict,.drive,.sig-box,.sig-img,.pad,.prev{border-radius:6px}
+.toast{border-radius:6px;background:#1C2930;color:#fff}
 .login{margin-top:8vh}
 .login .lg{height:64px;display:block;margin:0 0 26px}
-.login h1{font-family:var(--font);font-weight:900;font-style:italic;font-size:28px;color:#54565A}
+.login h1{font-family:var(--font);font-weight:900;font-style:italic;font-size:28px;color:var(--ink)}
 .login p{font-weight:300;font-style:italic}
 .login input,.pinin{font-family:var(--font);font-size:22px!important}
 .summary{font-size:14px}.summary div span{font-size:12px}
 .login .stripe{height:4px;background:#FA8600;width:64px;margin:0 0 14px}
 #vLogin:not([hidden])~.mbar{display:none}
-.inst{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid #FA8600;padding:10px 8px 10px 12px;margin-bottom:14px}
+.inst{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid #FA8600;border-radius:8px;padding:10px 8px 10px 12px;margin-bottom:14px}
 .inst div{flex:1;min-width:0;font-size:14px}.inst b{display:block;font-size:15px}.inst span{color:var(--ink-2);font-size:13px}
 .inst .btn{min-height:44px;padding:10px 14px;font-size:14px}
 .inst-x{flex:none;width:36px;height:44px;border:0;background:none;font-size:24px;color:var(--ink-2);cursor:pointer}
 .pasos{margin:0;padding-left:20px;font-size:15px;line-height:1.6}
-.chk{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:12px;border:1.5px solid var(--line);background:var(--surface-2);font-size:15px;cursor:pointer}
+.chk{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:12px;border:1.5px solid var(--line);border-radius:6px;background:var(--surface-2);font-size:15px;cursor:pointer}
 .chk input{width:24px;height:24px;flex:none;margin:0;accent-color:#FA8600}
 .chk.sup{margin:0 0 14px;padding:16px;border:2px solid #FA8600;border-left-width:6px;background:var(--surface);align-items:center}
 .chk.sup input{width:30px;height:30px}
 .chk.sup b{display:block;font-size:16px;letter-spacing:.8px;color:var(--ink)}
 .chk.sup span{font-size:14px;color:var(--ink-2)}
 .chk.sup:has(input:checked){background:#FFF1E0}
-html.dark .chk.sup:has(input:checked){background:#4A2606}
+html.dark .chk.sup:has(input:checked){background:var(--surface-2)}
 /* Teclado abierto: ocultar la barra inferior para que no tape el campo */
 body.kb .bar{display:none}
-.lg-neg,.mbar img.lg-neg,.login img.lg-neg{display:none}
+.login img.lg-neg,.mbar img.lg-pos{display:none}
 .mbar-in span{flex:1;text-align:right}
-.tema-btn{flex:none;width:44px;height:44px;border:1.5px solid #CFCFCF;border-radius:2px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#54565A}
-html.dark .tema-btn{border-color:#5A3A1C;color:#FFFFFF}
-/* ===== Modo oscuro MITT: fondo tierra oscura, superficies tierra, texto blanco, logo negativo ===== */
+.tema-btn{flex:none;width:44px;height:44px;border:1.5px solid #3D4E57;border-radius:6px;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#EEF1EF}
+/* ===== Modo oscuro: negros y grises de Abastecimiento y Flota; naranjo solo como acento ===== */
 html.dark{
-  --bg:#1C0F01; --surface:#321701; --surface-2:#2A1301; --ink:#FFFFFF; --ink-2:#D9CFC4;
-  --line:#5A3A1C; --amber:#FA8600; --amber-ink:#1C0F01; --ok:#6CC277; --ok-bg:#1F3320;
-  --bad:#FF7A66; --bad-bg:#46190F; --na:#C9BFB4; --na-bg:#3F2410; --warn:#FCAF00; --warn-bg:#3F2A06; color-scheme:dark;
+  --bg:#12181B; --surface:#1B2328; --surface-2:#222C32; --ink:#E5EAE7; --ink-2:#9AA8AF;
+  --line:#2A363D; --barra:#0B1013; --amber:#FA8600; --amber-ink:#1C2930; --ok:#6CC277; --ok-bg:#1F3320;
+  --bad:#FF7A66; --bad-bg:#46190F; --na:#9AA8AF; --na-bg:#2A363D; --warn:#FCAF00; --warn-bg:#3F2A06; color-scheme:dark;
 }
-html.dark .lg-pos,html.dark .mbar img.lg-pos,html.dark .login img.lg-pos{display:none} html.dark .mbar img.lg-neg,html.dark .login img.lg-neg{display:block}
-html.dark .mbar{background:#000000}
-html.dark .mbar span,html.dark label.f,html.dark .grp{color:#D9CFC4}
-html.dark .top h1,html.dark .login h1,html.dark .sec-h h2,html.dark .sheet-m h3,html.dark .q-t{color:#FFFFFF}
-html.dark label.f input,html.dark label.f textarea,html.dark label.f select{background:#1C0F01;border-color:#5A3A1C;color:#FFFFFF}
-html.dark .q-n{background:#FFFFFF;color:#1C0F01;border-color:#FFFFFF}
-html.dark .turno button[aria-pressed="true"]{background:#FFFFFF;border-color:#FFFFFF;color:#1C0F01}
-html.dark .btn.ghost{background:transparent;border-color:#FFFFFF;color:#FFFFFF}
-html.dark .toast{background:#FFFFFF;color:#1C0F01}
-html.dark .link{color:#FFFFFF}
+html.dark .login img.lg-pos{display:none} html.dark .login img.lg-neg{display:block}
+html.dark .grp{color:var(--ink-2)}
+html.dark label.f input,html.dark label.f textarea,html.dark label.f select{background:var(--bg);border-color:#3D4E57;color:var(--ink)}
+html.dark .q-n{background:var(--ink);color:#12181B;border-color:var(--ink)}
+html.dark .turno button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#12181B}
+html.dark .btn.ghost{background:transparent}
+html.dark .toast{background:var(--ink);color:#12181B}
 html.dark .sig-img,html.dark .pad{background:#FFFFFF}
 html.dark .sec,html.dark .bar{border-color:var(--line)}
-html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed="true"].b,html.dark .seg button[aria-pressed="true"].n{color:#1C0F01}
+html.dark .seg button[aria-pressed="true"].g,html.dark .seg button[aria-pressed="true"].b,html.dark .seg button[aria-pressed="true"].n{color:#12181B}
 /* PDF */
 .pg{font-family:"Montserrat",Arial,sans-serif;color:#333}
 .s-head{border:0;border-bottom:4px solid #FA8600;grid-template-columns:170px 1fr 120px}
@@ -1320,7 +1316,7 @@ renderInst();
 const mqDark=window.matchMedia("(prefers-color-scheme: dark)");
 function aplicarTema(){const t=S.tema||"auto",dark=t==="oscuro"||(t==="auto"&&mqDark.matches);
   document.documentElement.classList.toggle("dark",dark);
-  document.querySelector('meta[name="theme-color"]').content=dark?"#000000":"#F5F5F5";
+  document.querySelector('meta[name="theme-color"]').content=dark?"#0B1013":"#1C2930";
   if($("pfTema"))$("pfTema").value=t;
   $("temaBtn").textContent=dark?"☀":"☾";$("temaBtn").setAttribute("aria-label",dark?"Cambiar a modo claro":"Cambiar a modo oscuro");}
 $("temaBtn").addEventListener("click",()=>{S.tema=document.documentElement.classList.contains("dark")?"claro":"oscuro";save();aplicarTema();});
@@ -1333,7 +1329,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-26a";
+const APP_VER="2026-12-28a";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
