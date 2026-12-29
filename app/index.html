@@ -385,7 +385,7 @@ label.f input,label.f select,label.f textarea{border-radius:12px!important}
     <div class="sec-h"><h2>Equipo</h2></div>
     <div class="sec-b">
       <label class="f">Equipo a operar<select id="eqSel"></select></label>
-      <div class="row" style="justify-content:space-between;margin-top:4px"><button class="link" id="btnFechas">Actualizar fechas</button><button class="link" id="btnNuevoEq">+ Agregar equipo</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:4px"><button class="link" id="btnFechas">Actualizar documentación</button><button class="link" id="btnNuevoEq">+ Agregar equipo</button></div>
       <div id="eqCard" style="margin-top:12px"></div>
       <button class="link" id="btnCorregir" style="margin-top:6px">Corregir una lectura mal anotada</button>
     </div>
@@ -499,7 +499,7 @@ label.f input,label.f select,label.f textarea{border-radius:12px!important}
 <!-- Actualizar fechas -->
 <div class="modal" id="mFechas" role="dialog" aria-modal="true" aria-labelledby="mFechasT">
   <div class="sheet-m">
-    <h3 id="mFechasT">Actualizar fechas del equipo</h3>
+    <h3 id="mFechasT">Actualizar documentación del equipo</h3>
     <label class="f">Qué cambió<select id="fcCampo">
       <option value="revTec">Revisión técnica</option>
       <option value="permiso">Permiso de circulación</option>
@@ -1380,7 +1380,7 @@ if(S.user&&S.user.rut&&S.user.pin)showApp();else showLogin();
    El ícono en la pantalla de inicio puede quedarse con una copia vieja.
    Al abrir o volver a la app, compara su versión con la del servidor y recarga si cambió.
    Subir APP_VER en cada cambio de la app. */
-const APP_VER="2026-12-29c";
+const APP_VER="2026-12-29d";
 function chkVersion(){
   fetch("./?nc="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m=t.match(/APP_VER="([^"]+)"/);
